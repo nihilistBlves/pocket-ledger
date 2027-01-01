@@ -1,0 +1,180 @@
+<section class="card sec" aria-labelledby="h-ai">
+  <h2 class="title-sm" id="h-ai">{{ a.title }}</h2>
+  <p class="body">{{ a.intro }}</p>
+
+  @if (error(); as err) {
+    <div class="banner is-error" role="alert">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-alert" /></svg>
+      <div class="banner-body">{{ err.message }}</div>
+      <button type="button" class="btn-icon" [attr.aria-label]="a.dismiss" (click)="dismissError()">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x" /></svg>
+      </button>
+    </div>
+  }
+
+  @if (status(); as s) {
+    @if (s.paused; as reason) {
+      <div class="banner is-error" role="status" data-test="paused">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-alert" /></svg>
+        <div class="banner-body">{{ a.paused[reason] }}</div>
+      </div>
+    }
+
+    <div class="group">
+      <h3>{{ a.keyTitle }}</h3>
+      <p class="status" data-test="key-status">{{ s.key_configured ? a.keySaved : a.keyNone }}</p>
+
+      @if (!s.key_configured || replacing()) {
+        <form class="key-form" (submit)="save($event)">
+          <div class="field">
+            <label class="field-label" for="ai-key">{{ a.keyLabel }}</label>
+            <input
+              id="ai-key"
+              class="input"
+              type="password"
+              autocomplete="off"
+              spellcheck="false"
+              aria-describedby="ai-key-hint"
+              [value]="key()"
+              [disabled]="busy()"
+              (input)="key.set($any($event.target).value)"
+            />
+            <p class="hint muted" id="ai-key-hint">{{ a.keyHint }}</p>
+          </div>
+          <div class="actions">
+            <button type="submit" class="btn btn-primary" [disabled]="busy() || !key().trim()">
+              {{ a.save }}
+            </button>
+            @if (replacing()) {
+              <button type="button" class="btn btn-secondary" (click)="cancelReplace()">{{ a.cancel }}</button>
+            }
+          </div>
+        </form>
+      } @else if (confirmingDelete()) {
+        <div class="confirm" role="group" aria-labelledby="ai-delete-q">
+          <p id="ai-delete-q">{{ a.deleteQuestion }}</p>
+          <div class="actions">
+            <button type="button" class="btn btn-secondary btn-danger" [disabled]="busy()" (click)="deleteKey()">
+              {{ a.deleteYes }}
+            </button>
+            <button type="button" class="btn btn-secondary" (click)="confirmingDelete.set(false)">
+              {{ a.cancel }}
+            </button>
+          </div>
+        </div>
+      } @else {
+        <div class="actions">
+          <button type="button" class="btn btn-secondary" [disabled]="busy() || !s.enabled" (click)="check()">
+            {{ checking() ? a.checking : a.check }}
+          </button>
+          <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="replacing.set(true)">
+            {{ a.replace }}
+          </button>
+          <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="confirmingDelete.set(true)">
+            {{ a.delete }}
+          </button>
+        </div>
+        <p class="hint muted">{{ s.enabled ? a.checkHint : a.checkNeedsOn }}</p>
+      }
+      <p class="ok" role="status" data-test="checked">{{ checked() ? a.checked : '' }}</p>
+    </div>
+
+    <div class="group">
+      <h3>{{ a.consentTitle }}</h3>
+      <p class="body">{{ a.sent }}</p>
+      <p class="body">{{ a.neverSent }}</p>
+      <p class="hint muted">{{ a.retention }}</p>
+      <label class="check">
+        <input type="checkbox" data-test="enable" [checked]="s.enabled" [disabled]="busy()" (change)="toggle($event)" />
+        <span>{{ a.enable }}<small>{{ a.enableHint }}</small></span>
+      </label>
+      <div class="actions">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          data-test="preview-toggle"
+          [attr.aria-expanded]="previews() !== null"
+          (click)="togglePreview()"
+        >
+          {{ previews() ? a.previewHide : a.previewShow }}
+        </button>
+      </div>
+      @if (previews(); as list) {
+        <div class="preview" data-test="preview">
+          <p class="body">{{ a.previewIntro }}</p>
+          @for (p of list; track p.feature) {
+            <h4>{{ a.features[p.feature] }}</h4>
+            <p class="hint muted">{{ a.previewModel(p.model) }}</p>
+            <p class="caption">{{ a.previewOriginal }}</p>
+            <ul class="original">
+              @for (line of p.original; track $index) {
+                <li>{{ line }}</li>
+              }
+            </ul>
+            <p class="caption">{{ a.previewRequest }}</p>
+            <pre tabindex="0" [attr.aria-label]="a.previewRequest + ': ' + a.features[p.feature]">{{ p.request }}</pre>
+          }
+        </div>
+      }
+    </div>
+
+    <div class="group">
+      <h3 id="h-ai-features">{{ a.featuresTitle }}</h3>
+      <ul class="features" aria-labelledby="h-ai-features">
+        @for (f of s.features; track f.id) {
+          <li>
+            <label class="check" [class.is-off]="!f.available">
+              <input
+                type="checkbox"
+                [checked]="f.enabled"
+                [disabled]="busy() || !f.available || !s.enabled"
+                (change)="toggleFeature(f.id, $event)"
+              />
+              <span>
+                {{ a.features[f.id] }}
+                @if (!f.available) {
+                  <small>{{ a.unavailable }}</small>
+                }
+              </span>
+            </label>
+          </li>
+        }
+      </ul>
+    </div>
+
+    <div class="group">
+      <h3>{{ a.spendTitle }}</h3>
+      <p class="status" data-test="spent"><strong>{{ a.spent(monthName(), money(s.spent_microusd)) }}</strong></p>
+      <div
+        class="progress"
+        role="progressbar"
+        [class.is-warn]="s.spent_microusd >= s.notice_microusd"
+        [attr.aria-label]="a.spendLabel"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        [attr.aria-valuenow]="ratio()"
+      >
+        <span [style.width.%]="ratio()"></span>
+      </div>
+      @if (s.spent_microusd >= s.stop_microusd) {
+        <p class="neg" role="status" data-test="over-stop">{{ a.overStop }}</p>
+      } @else if (s.spent_microusd >= s.notice_microusd) {
+        <p class="neg" role="status" data-test="over-notice">{{ a.overNotice }}</p>
+      }
+      @if (spentByFeature().length || s.other_microusd) {
+        <dl class="dl">
+          @for (f of spentByFeature(); track f.id) {
+            <dt>{{ a.features[f.id] }}</dt>
+            <dd>{{ money(f.spent_microusd) }}</dd>
+          }
+          @if (s.other_microusd) {
+            <dt>{{ a.keyChecks }}</dt>
+            <dd>{{ money(s.other_microusd) }}</dd>
+          }
+        </dl>
+      }
+      <p class="hint muted">{{ a.limits(money(s.notice_microusd), money(s.stop_microusd)) }}</p>
+      <p class="hint muted">{{ a.consoleLimit }}</p>
+    </div>
+  }
+</section>

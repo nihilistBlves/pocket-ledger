@@ -49,6 +49,9 @@ pub struct AppState {
     pub store: Box<dyn SecretStore>,
     /// Held by the one connect / sync / disconnect / backup / restore that is running.
     busy: tokio::sync::Mutex<()>,
+    /// Held by the one AI request that is running. Separate from `busy`, so a slow
+    /// reply never blocks a sync.
+    ai_busy: tokio::sync::Mutex<()>,
     pub data_dir: PathBuf,
     pub mode: RwLock<AppMode>,
     /// The current database key, needed to back up and restore. Never serialized.
@@ -111,6 +114,7 @@ impl AppState {
             db: Mutex::new(conn),
             store,
             busy: tokio::sync::Mutex::new(()),
+            ai_busy: tokio::sync::Mutex::new(()),
             data_dir,
             mode: RwLock::new(AppMode::Ready),
             db_key: Mutex::new(key),
@@ -136,6 +140,14 @@ impl AppState {
     pub fn try_busy(&self) -> Result<AsyncGuard<'_, ()>, CommandError> {
         self.require_ready()?;
         self.try_busy_unchecked()
+    }
+
+    /// Takes the AI guard or fails with `busy`; never waits. Refused in recovery mode.
+    pub fn try_ai(&self) -> Result<AsyncGuard<'_, ()>, CommandError> {
+        self.require_ready()?;
+        self.ai_busy
+            .try_lock()
+            .map_err(|_| CommandError::new(ErrorCode::AiBusy))
     }
 
     /// Like [`try_busy`](Self::try_busy) but also usable in recovery mode (recovery commands).

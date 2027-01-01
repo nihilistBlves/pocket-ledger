@@ -31,8 +31,15 @@ fn level() -> LevelFilter {
     }
 }
 
+/// The Claude SDK is never logged: its records could quote prompts (ADR 0006). Its
+/// log feature is off; this also holds if a dependency turns it on.
+const SILENT_TARGET: &str = "anthropic";
+
 /// Only our own crates may log below `info`.
 fn allowed(metadata: &Metadata) -> bool {
+    if metadata.target().starts_with(SILENT_TARGET) {
+        return false;
+    }
     metadata.level() <= Level::Info
         || OWN_TARGETS
             .iter()
@@ -118,5 +125,6 @@ mod tests {
         assert!(!allowed(&meta(Level::Trace, "hyper_util")));
         assert!(!allowed(&meta(Level::Debug, "ledger_core_extra")));
         assert!(allowed(&meta(Level::Warn, "reqwest")));
+        assert!(!allowed(&meta(Level::Error, "anthropic::dispatch")));
     }
 }

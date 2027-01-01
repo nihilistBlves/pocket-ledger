@@ -63,12 +63,12 @@ fn migrations_apply_and_are_idempotent_on_reopen() {
     let path = dir.path().join("ledger.db");
 
     let conn = open(&path, &test_key()).unwrap();
-    assert_eq!(user_version(&conn), 5);
+    assert_eq!(user_version(&conn), latest_schema_version());
     let categories = count(&conn, "SELECT count(*) FROM categories");
     drop(conn);
 
     let conn = open(&path, &test_key()).unwrap();
-    assert_eq!(user_version(&conn), 5);
+    assert_eq!(user_version(&conn), latest_schema_version());
     assert_eq!(count(&conn, "SELECT count(*) FROM categories"), categories);
 }
 
@@ -370,7 +370,7 @@ fn upgrade_from_version_4_keeps_data_and_flags_unsafe_rules() {
     }
 
     let conn = open(&path, &key).unwrap();
-    assert_eq!(user_version(&conn), 5);
+    assert_eq!(user_version(&conn), latest_schema_version());
     assert_eq!(count(&conn, "SELECT count(*) FROM rules"), 6);
     assert_eq!(
         count(&conn, "SELECT sum(id) FROM rules WHERE needs_review = 1"),
@@ -378,7 +378,10 @@ fn upgrade_from_version_4_keeps_data_and_flags_unsafe_rules() {
         "every transfer/system rule, learned or manual, and no other"
     );
     assert_eq!(
-        count(&conn, "SELECT count(*) FROM transactions WHERE notes = 'nota' AND stale_at IS NULL"),
+        count(
+            &conn,
+            "SELECT count(*) FROM transactions WHERE notes = 'nota' AND stale_at IS NULL"
+        ),
         1
     );
     assert_eq!(
@@ -389,4 +392,36 @@ fn upgrade_from_version_4_keeps_data_and_flags_unsafe_rules() {
         123_456
     );
     assert_eq!(count(&conn, "SELECT count(*) FROM transfer_rejections"), 0);
+}
+
+#[test]
+fn upgrade_from_version_5_adds_the_ai_tables_with_ai_off() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("ledger.db");
+    let key = test_key();
+    {
+        let mut conn = Connection::open(&path).unwrap();
+        apply_key(&conn, &key).unwrap();
+        migrations().to_version(&mut conn, 5).unwrap();
+        conn.execute_batch(
+            "INSERT INTO accounts (id, name) VALUES (1, 'Cuenta demo');
+             INSERT INTO transactions (account_id, status, booking_date, amount_cents,
+                                       description, fingerprint, source)
+               VALUES (1, 'booked', '2026-12-01', -500, 'COMPRA DEMO', 'a', 'bank');",
+        )
+        .unwrap();
+    }
+
+    let conn = open(&path, &key).unwrap();
+    assert_eq!(user_version(&conn), 6);
+    assert_eq!(count(&conn, "SELECT count(*) FROM transactions"), 1);
+    assert_eq!(count(&conn, "SELECT count(*) FROM ai_usage"), 0);
+    assert_eq!(
+        count(
+            &conn,
+            "SELECT count(*) FROM ai_settings WHERE enabled = 0 AND features = ''
+                AND notice_microusd = 10000000 AND stop_microusd = 12000000"
+        ),
+        1
+    );
 }
