@@ -30,7 +30,7 @@ Rules:
 
 1. **Off by default.** Nothing is sent until the owner turns AI on in the app, with one switch per feature.
 2. **Visible.** The app can show the exact request before the first use of each feature.
-3. **When in doubt, a person.** A counterparty that cannot be classified as a business is treated as a person.
+3. **When in doubt, a person**, except in card payments. A counterparty that cannot be classified as a business is treated as a person. In a **card payment** the unrecognised name is taken for a shop and may be sent, once the names of people the filter detects are removed (owner's decision of 2027-01-01, to be built in phase C; until then the strict rule applies to cards too). Bizum, transfers and other money coming in stay strict.
 4. **Enforced by types.** The API client accepts only redacted types, never a transaction row.
 5. **No content in logs.** The SDK's `log` feature stays disabled.
 6. **Key** in the OS keyring, as in ADR 0003, and excluded from backups.

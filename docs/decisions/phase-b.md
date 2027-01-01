@@ -39,6 +39,7 @@ Built on 2027-01-01, steps B2 to B5 of the [connection plan](../plans/claude-api
 - The app log drops the `anthropic` target, on top of the disabled `log` feature.
 - Prices (checked 2027-01-01, USD per million tokens, input / output / 5-minute cache write / cache read): Haiku 5.5 0.10 / 0.50 / 0.125 / 0.01; Opus 5.6 4 / 20 / 5 / 0.20.
 
-## For the owner to decide
+## Decided by the owner (2027-01-01), for phase C
 
-- Many small shops have no business word and are sent as `PERSONA_n`, which will lower the quality of the suggested categories. Loosening the rule (for example for card payments) sends more names and needs a change to ADR 0006.
+- Many small shops have no business word and are sent as `PERSONA_n`, which would make the suggested categories useless for them. In **card payments**, unrecognised shop names may be sent once detected names of people are removed. ADR 0006 has the rule; the code is still strict.
+- Before real data is sent, the lists of first names and surnames must grow: `ITZIAR`, for example, is missing, so `RECIBO Academia clases de Itziar Zubeldia` is sent as written.
