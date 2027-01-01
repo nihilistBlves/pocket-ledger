@@ -148,13 +148,15 @@
         <tbody>
           @for (u of d.unbudgeted; track u.categoryId) {
             <tr>
-              <td><span class="cat"><i [class]="fmt.colorClass(u.color)"></i>{{ u.name }}</span>@if (u.parentName) { <span class="cp">{{ u.parentName }}</span> }</td>
+              <td><span class="cat"><i [class]="fmt.colorClass(u.color)"></i>{{ u.name }}</span>@if (u.parentName) { <span class="cp">{{ u.parentName }}</span> }@if (u.groupOnly) { <span class="cp">{{ t.groupOnly }}</span> }</td>
               <td class="r num">{{ fmt.cents(u.spentCents) }}</td>
               <td class="r num">{{ fmt.cents(u.avg3Cents) }}</td>
               <td class="r">
-                <button type="button" class="btn btn-secondary btn-sm" [attr.aria-label]="t.addRowFor(u.name)" (click)="openAdd(u.categoryId, u.avg3Cents)">
-                  <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" /></svg>{{ t.addRow }}
-                </button>
+                @if (!u.groupOnly) {
+                  <button type="button" class="btn btn-secondary btn-sm" [attr.aria-label]="t.addRowFor(u.name)" (click)="openAdd(u.categoryId, u.avg3Cents)">
+                    <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" /></svg>{{ t.addRow }}
+                  </button>
+                }
               </td>
             </tr>
           }

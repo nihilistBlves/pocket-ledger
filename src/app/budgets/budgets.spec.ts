@@ -21,7 +21,7 @@ function month(extra: Partial<BudgetMonth> = {}): BudgetMonth {
       brow(4, { name: 'Alimentación', isGroup: true, childNames: ['Supermercado'], color: 'cat-1', amountCents: 40000, spentCents: 31245, remainingCents: 8755, percentBp: 7811 }),
     ],
     unbudgeted: [
-      { categoryId: 5, name: 'Seguros', parentName: 'Finanzas', color: null, spentCents: 4210, avg3Cents: 3860 },
+      { groupOnly: false, categoryId: 5, name: 'Seguros', parentName: 'Finanzas', color: null, spentCents: 4210, avg3Cents: 3860 },
     ],
     uncategorizedCents: 3760,
     ...extra,
@@ -238,5 +238,16 @@ describe('Budgets screen', () => {
     button(el, 'Guardar').click();
     await settle(fixture);
     expect(text(el.querySelector('[role="dialog"]')!)).toContain('Ya hay un presupuesto en su grupo o en sus subcategorías');
+  });
+
+  it('shows a group row without offering it a budget', async () => {
+    const group = { groupOnly: true, categoryId: 1, name: 'Ocio', parentName: null, color: null, spentCents: 900, avg3Cents: 0 };
+    backend = fakeBackend({
+      ledger_budgets: () => month({ unbudgeted: [group] }),
+      ledger_categories: () => CATEGORIES,
+    });
+    const { el } = await render();
+    expect(text(el.querySelector('.nob')!)).toContain('Directo en el grupo');
+    expect(el.querySelector('[aria-label="Añadir presupuesto a Ocio"]')).toBeNull();
   });
 });

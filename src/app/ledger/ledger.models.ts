@@ -56,7 +56,14 @@ export interface TxRow {
   transferPeerId: number | null;
   transferPeerAccountName: string | null;
   notes: string | null;
+  /** A pending row the bank no longer reports; left out of every total. */
+  stale: boolean;
   tags: string[];
+}
+
+export interface TransferSuggestion {
+  out: TxRow;
+  incoming: TxRow;
 }
 
 export interface Dashboard {
@@ -172,6 +179,8 @@ export interface RuleRow extends RuleInput {
   hits: number;
   lastHitAt: string | null;
   createdAt: string;
+  needsReview: boolean;
+  learnedRows: number;
 }
 
 export interface SaveRuleResult {
@@ -227,6 +236,7 @@ export interface BudgetRow {
 }
 
 export interface UnbudgetedRow {
+  groupOnly: boolean;
   categoryId: number;
   name: string;
   parentName: string | null;

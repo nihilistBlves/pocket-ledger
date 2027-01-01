@@ -12,7 +12,7 @@ function row(id: number, extra: Partial<TxRow> = {}): TxRow {
     description: `Comercio ${id}`, counterparty: `Comercio ${id} S.A.`, remittance: null,
     categoryId: 11, categoryName: 'Supermercado', categoryKey: null, parentCategoryId: 10,
     parentCategoryName: 'Alimentación', categorySource: 'rule', isTransfer: false,
-    transferPeerId: null, transferPeerAccountName: null, notes: null, tags: [], ...extra,
+    transferPeerId: null, transferPeerAccountName: null, notes: null, stale: false, tags: [], ...extra,
   };
 }
 
@@ -284,5 +284,24 @@ describe('buildFilter', () => {
 
   it('leaves dates open without month or range, and trims text', () => {
     expect(buildFilter({ ...base, month: null, q: '  ikea ' })).toEqual({ text: 'ikea' });
+  });
+
+  it('offers a suggested transfer and sends the answer', async () => {
+    let pairs = [{ out: row(8, { amountCents: -2000 }), incoming: row(9, { amountCents: 2000 }) }];
+    backend = fakeBackend({
+      ledger_transactions: () => page(rows),
+      ledger_categories: () => CATEGORIES,
+      ledger_transfer_suggestions: () => pairs,
+      ledger_confirm_transfer: () => {
+        pairs = [];
+        return [];
+      },
+    });
+    const { fixture, el } = await render();
+    expect(text(el)).toContain('Posibles transferencias entre tus cuentas');
+    button(el, 'Es una transferencia').click();
+    await settle(fixture);
+    expect(backend.of('ledger_confirm_transfer')[0].args).toEqual({ outId: 8, inId: 9 });
+    expect(text(el)).not.toContain('Posibles transferencias entre tus cuentas');
   });
 });

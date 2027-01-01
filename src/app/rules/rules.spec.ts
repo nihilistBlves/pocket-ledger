@@ -8,7 +8,7 @@ function rule(id: number, extra: Partial<RuleRow> = {}): RuleRow {
     id, order: id, pattern: `COMERCIO ${id}`, field: 'any', matchType: 'contains', accountId: null,
     direction: 'any', categoryId: 11, priority: 0, origin: 'manual', accountName: null,
     categoryName: 'Supermercado', parentCategoryName: 'Alimentación', hits: 3, lastHitAt: '2026-11-10',
-    createdAt: '2026-10-01T10:00:00', ...extra,
+    createdAt: '2026-10-01T10:00:00', needsReview: false, learnedRows: 0, ...extra,
   };
 }
 
@@ -305,5 +305,15 @@ describe('Rules screen', () => {
     button(el, 'Guardar regla').click();
     await settle(fixture);
     expect(text(el.querySelector('.status-line')!)).toContain('Ya existe una regla igual');
+  });
+
+  it('lists the rules to review and keeps one on request', async () => {
+    rules = [rule(1, { origin: 'learned', needsReview: true, learnedRows: 4, categoryName: 'Transferencias internas' })];
+    const { fixture, el } = await render();
+    const card = el.querySelector('.review')!;
+    expect(card.textContent).toContain('4 movimientos afectados');
+    (Array.from(card.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Conservar') as HTMLButtonElement).click();
+    await settle(fixture);
+    expect(backend.of('ledger_keep_rule')[0].args).toEqual({ id: 1 });
   });
 });

@@ -121,7 +121,16 @@ export const STRINGS = {
     notePlaceholder: 'Añade una nota privada',
     createRule: 'Crear regla a partir de este movimiento',
     ruleHint: (merchant: string, category: string) => `Si la descripción contiene «${merchant}» → ${category}`,
-    ruleUnavailable: 'No disponible para transferencias internas.',
+    ruleUnavailable: 'Solo disponible con categorías de ingreso o gasto.',
+    stale: 'No cuenta',
+    staleNote: 'El banco ya no informa este movimiento pendiente. Se conserva por tus notas o categoría, pero no cuenta en los totales.',
+    suggestionsTitle: 'Posibles transferencias entre tus cuentas',
+    suggestionsCaption: (n: number) => (n === 1 ? '1 par por revisar' : `${n} pares por revisar`),
+    suggestionsNote: 'Hasta que las confirmes cuentan como gasto e ingreso.',
+    confirmTransfer: 'Es una transferencia',
+    rejectTransfer: 'No lo es',
+    confirmedTransfer: 'Transferencia confirmada.',
+    rejectedTransfer: 'No se volverá a proponer ese par.',
     transferNote: 'Transferencia entre tus cuentas: no cuenta como ingreso ni gasto.',
     unlink: 'Deshacer transferencia interna',
     save: 'Guardar cambios',
@@ -331,6 +340,15 @@ export const STRINGS = {
     savedRule: (n: number) =>
       n === 0 ? 'Regla guardada.' : n === 1 ? 'Regla guardada; se recategorizó 1 movimiento.' : `Regla guardada; se recategorizaron ${n} movimientos.`,
     deletedRule: 'Regla eliminada.',
+    reviewTitle: 'Reglas por revisar',
+    reviewNote:
+      'Se aprendieron hacia una categoría que saca movimientos de tus totales. Están en pausa hasta que decidas.',
+    reviewRows: (n: number) => (n === 1 ? '1 movimiento afectado' : `${n} movimientos afectados`),
+    keepRule: 'Conservar',
+    keptRule: 'Regla conservada: vuelve a aplicarse.',
+    paused: 'En pausa',
+    deleteReviewBody: (n: number) =>
+      `Los movimientos que categorizó (${n}) vuelven a contar en tus totales y se les aplican las demás reglas.`,
     applied: (n: number) =>
       n === 0
         ? 'No había movimientos que las reglas pudieran categorizar.'
@@ -384,6 +402,7 @@ export const STRINGS = {
     addRow: 'Añadir',
     addRowFor: (name: string) => `Añadir presupuesto a ${name}`,
     unbudgetedNone: 'Todo el gasto de este mes está dentro de algún presupuesto.',
+    groupOnly: 'Directo en el grupo; sus subcategorías ya tienen presupuesto',
     uncategorizedNote: (amount: string) =>
       `No incluye «Sin categoría» (${amount}): categoriza esos movimientos para que cuenten en su presupuesto.`,
     // Dialog
