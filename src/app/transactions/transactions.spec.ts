@@ -273,18 +273,6 @@ describe('Transactions screen', () => {
     await settle(fixture);
     expect(button(el, 'Quitar filtros')).toBeTruthy();
   });
-});
-
-describe('buildFilter', () => {
-  const base = { month: '2026-11', dateFrom: '', dateTo: '', q: '', accountId: null, category: '', direction: 'all' as const, pendingOnly: false };
-
-  it('lets a date range override the month', () => {
-    expect(buildFilter({ ...base, dateFrom: '2026-10-05', dateTo: '2026-10-20' })).toEqual({ from: '2026-10-05', to: '2026-10-20' });
-  });
-
-  it('leaves dates open without month or range, and trims text', () => {
-    expect(buildFilter({ ...base, month: null, q: '  ikea ' })).toEqual({ text: 'ikea' });
-  });
 
   it('offers a suggested transfer and sends the answer', async () => {
     let pairs = [{ out: row(8, { amountCents: -2000 }), incoming: row(9, { amountCents: 2000 }) }];
@@ -303,5 +291,17 @@ describe('buildFilter', () => {
     await settle(fixture);
     expect(backend.of('ledger_confirm_transfer')[0].args).toEqual({ outId: 8, inId: 9 });
     expect(text(el)).not.toContain('Posibles transferencias entre tus cuentas');
+  });
+});
+
+describe('buildFilter', () => {
+  const base = { month: '2026-11', dateFrom: '', dateTo: '', q: '', accountId: null, category: '', direction: 'all' as const, pendingOnly: false };
+
+  it('lets a date range override the month', () => {
+    expect(buildFilter({ ...base, dateFrom: '2026-10-05', dateTo: '2026-10-20' })).toEqual({ from: '2026-10-05', to: '2026-10-20' });
+  });
+
+  it('leaves dates open without month or range, and trims text', () => {
+    expect(buildFilter({ ...base, month: null, q: '  ikea ' })).toEqual({ text: 'ikea' });
   });
 });
