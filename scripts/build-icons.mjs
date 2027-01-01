@@ -1,5 +1,5 @@
 // Regenerates src-tauri/icons and public/favicon.ico from assets/. Run: node scripts/build-icons.mjs
-// Sizes up to 32 px come from the simplified drawing; the ledger entries blur below that.
+// Sizes up to 32 px come from the simplified drawing; fine details blur below that.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';

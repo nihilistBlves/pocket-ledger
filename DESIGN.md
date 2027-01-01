@@ -93,7 +93,7 @@ Values live in `src/styles/tokens.css`, each declared once with `light-dark()`. 
 
 ## 10. App icon
 
-A ledger slip with a debit and a credit entry, tucked into a glass pocket, on a blue tile.
+A piggy bank seen from the front, with a euro coin dropping into the slot. Symmetrical and centred. The head and ears are translucent glass over a light aqua tile (`#74e6ea` to `#16a9c9`); details are `#0a7c94`. The coin is flat white with a rounded grey euro sign (`#7f98a3`), with equal margins on all four sides. The artwork keeps the same distance to the top and bottom of the tile. The aqua belongs to the icon only: the interface accent stays iOS blue.
 
-- `assets/icon-source.svg` is the master. `assets/icon-source-small.svg` is a simplified drawing with a single entry, used up to 32 px.
+- `assets/icon-source.svg` is the master. `assets/icon-source-small.svg` is a simplified drawing (plain coin, larger features, less transparency), used up to 32 px.
 - After changing either, run `node scripts/build-icons.mjs`. It writes `src-tauri/icons` and `public/favicon.ico`.
