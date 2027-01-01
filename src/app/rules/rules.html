@@ -107,11 +107,11 @@
               <td><span class="cat"><i [class]="colorOf(r)"></i>{{ r.categoryName }}</span></td>
               <td>
                 @if (r.origin === 'learned') {
-                  <span class="badge badge-learned"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M8 2l1.5 4.5L14 8l-4.5 1.5L8 14l-1.5-4.5L2 8l4.5-1.5z" /></svg>{{ t.learned }}</span>
+                  <span class="badge badge-accent"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M8 2l1.5 4.5L14 8l-4.5 1.5L8 14l-1.5-4.5L2 8l4.5-1.5z" /></svg>{{ t.learned }}</span>
                 } @else {
-                  <span class="badge badge-manual">{{ t.manual }}</span>
+                  <span class="badge badge-strong">{{ t.manual }}</span>
                 }
-                @if (r.needsReview) { <span class="badge badge-linen">{{ t.paused }}</span> }
+                @if (r.needsReview) { <span class="badge badge-neutral">{{ t.paused }}</span> }
                 <span class="incl">{{ priorityLabel(r.priority) }}</span>
               </td>
               <td class="r"><span class="num">{{ r.hits }}</span><span class="incl num">{{ r.lastHitAt ? fmt.date(r.lastHitAt) : t.never }}</span></td>

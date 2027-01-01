@@ -1,1 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect x="32" y="32" width="448" height="448" rx="96" fill="#f9a600"/><path d="M176 144h112a72 72 0 0 1 0 144H224v80h-48z M224 188v56h64a28 28 0 0 0 0-56z" fill="#261b07" fill-rule="evenodd"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img"><title>Pocket Ledger</title>
+  <defs>
+  <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#74e6ea"/><stop offset="1" stop-color="#16a9c9"/></linearGradient>
+  <linearGradient id="h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.66"/><stop offset="1" stop-color="#fff" stop-opacity="0.98"/></linearGradient>
+  </defs>
+  <rect x="24" y="24" width="464" height="464" rx="108" fill="url(#tile)"/>
+  <circle cx="256" cy="127.75" r="58" fill="#fff"/>
+  <path fill="none" stroke="#7f98a3" stroke-width="9" stroke-linecap="round" d="M280.00 113.98A24 24 0 1 0 280.00 141.52M232.00 121.27H267.54M232.00 134.23H267.54"/>
+  <g transform="translate(0 15.75)">
+  <path d="M110 268C96 222 96 178 106 158C112 146 124 144 138 149C168 160 196 178 214 200Z" fill="#fff" fill-opacity=".6"/>
+  <g transform="matrix(-1 0 0 1 512 0)">
+  <path d="M110 268C96 222 96 178 106 158C112 146 124 144 138 149C168 160 196 178 214 200Z" fill="#fff" fill-opacity=".6"/>
+  </g>
+  <path d="M256 180C352 180 412 228 412 300C412 378 348 424 256 424C164 424 100 378 100 300C100 228 160 180 256 180Z" fill="url(#h)"/>
+  <path d="M256 180C352 180 412 228 412 300C412 378 348 424 256 424C164 424 100 378 100 300C100 228 160 180 256 180Z" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="5"/>
+  <rect x="196" y="200" width="120" height="16" rx="8" fill="#0a7c94"/>
+  <ellipse cx="256" cy="340" rx="64" ry="45" fill="#16a9c9" fill-opacity=".42"/>
+  <circle cx="188" cy="278" r="15" fill="#0a7c94"/>
+  <g transform="matrix(-1 0 0 1 512 0)">
+  <circle cx="188" cy="278" r="15" fill="#0a7c94"/>
+  </g>
+  <ellipse cx="234" cy="340" rx="9" ry="15" fill="#0a7c94"/>
+  <g transform="matrix(-1 0 0 1 512 0)">
+  <ellipse cx="234" cy="340" rx="9" ry="15" fill="#0a7c94"/>
+  </g>
+  </g>
+</svg>
