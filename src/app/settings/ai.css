@@ -1,0 +1,22 @@
+:host { display: contents; }
+.sec { display: flex; flex-direction: column; gap: 16px; align-self: center; width: 100%; max-width: 640px; padding: 24px; }
+.group { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--border); padding-top: 16px; }
+h3, h4 { margin: 0; font-size: 14px; font-weight: 600; color: var(--text); }
+h4 { margin-top: 8px; }
+.body { line-height: 1.4; color: var(--text-body); }
+.hint { margin: 0; font-size: 12px; line-height: 1.4; }
+.status { font-size: 14px; color: var(--text); }
+.status strong { font-weight: 500; }
+.key-form { display: flex; flex-direction: column; gap: 8px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.confirm { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface-sunken); max-width: 420px; color: var(--text); }
+.btn-danger { color: var(--negative); border-color: var(--negative); }
+.ok { color: var(--positive); font-size: 13px; }
+.ok:empty { display: none; }
+.neg { color: var(--negative); font-size: 13px; line-height: 1.4; }
+.features { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0 16px; }
+/* Not yet built: muted text instead of opacity, to keep the contrast. */
+.check.is-off { color: var(--text-muted); cursor: default; }
+.preview { display: flex; flex-direction: column; gap: 8px; }
+.original { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.5; color: var(--text-body); overflow-wrap: anywhere; }
+pre { margin: 0; max-height: 320px; overflow: auto; padding: 12px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface-sunken); font: 12px/1.5 ui-monospace, Consolas, monospace; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -95,7 +95,7 @@
               <div class="r-body">
                 <div class="r-title">
                   <span class="cond">{{ r.matchType === 'equals' ? t.equals : t.contains }} <q>{{ r.pattern }}</q></span>
-                  @if (r.origin === 'learned') { <span class="badge badge-accent">{{ t.learned }}</span> } @else { <span class="badge badge-strong">{{ t.manual }}</span> }
+                  @if (r.ai) { <span class="badge badge-accent" [attr.title]="t.ai">{{ t.aiShort }}</span> } @else if (r.origin === 'learned') { <span class="badge badge-accent">{{ t.learned }}</span> } @else { <span class="badge badge-strong">{{ t.manual }}</span> }
                   @if (r.needsReview) { <span class="badge badge-neutral">{{ t.paused }}</span> }
                 </div>
                 <div class="r-sub">→ {{ r.categoryName }} · {{ priorityLabel(r.priority) }}@if (scope(r); as sc) { · {{ sc }} }</div>
@@ -123,7 +123,7 @@
       @if (ed.origin === 'learned') {
         <div class="banner p-banner">
           <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M8 2l1.5 4.5L14 8l-4.5 1.5L8 14l-1.5-4.5L2 8l4.5-1.5z" /></svg>
-          <div class="banner-body">{{ t.learnedBanner(fmt.date(ed.createdAt), ed.pattern) }}</div>
+          <div class="banner-body">{{ ed.ai ? t.aiBanner(fmt.date(ed.createdAt)) : t.learnedBanner(fmt.date(ed.createdAt), ed.pattern) }}</div>
         </div>
       }
     } @else {

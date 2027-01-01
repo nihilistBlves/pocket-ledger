@@ -12,7 +12,7 @@ function row(id: number, extra: Partial<TxRow> = {}): TxRow {
     description: `Comercio ${id}`, counterparty: `Comercio ${id} S.A.`, remittance: null,
     categoryId: 11, categoryName: 'Supermercado', categoryKey: null, parentCategoryId: 10,
     parentCategoryName: 'Alimentación', categorySource: 'rule', isTransfer: false,
-    transferPeerId: null, transferPeerAccountName: null, notes: null, stale: false, tags: [], ...extra,
+    transferPeerId: null, transferPeerAccountName: null, notes: null, stale: false, aiLabel: false, tags: [], ...extra,
   };
 }
 
@@ -71,6 +71,15 @@ describe('Transactions screen', () => {
   }
   const button = (el: HTMLElement, label: string) =>
     Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === label) as HTMLButtonElement;
+
+  it('marks the categories put by AI, in the list and in the detail', async () => {
+    rows = [row(1, { categorySource: 'learned', aiLabel: true }), row(2)];
+    const { fixture, el } = await render();
+    expect(trs(el).map((tr) => text(tr).includes('Categoría puesta por la IA'))).toEqual([true, false]);
+    trs(el)[0].click();
+    await settle(fixture);
+    expect(text(el)).toContain('La puso la IA');
+  });
 
   beforeEach(() => {
     rows = [row(1, { status: 'pending', description: 'Gasolinera' }), row(2), row(3, { amountCents: 2500 })];

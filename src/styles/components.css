@@ -98,7 +98,10 @@ textarea.input { height: auto; min-height: 88px; padding: 8px 12px; line-height:
 .seg-item input:checked + span { background: var(--thumb); color: var(--text); font-weight: 500; box-shadow: var(--shadow-control); }
 .seg-item input:focus-visible + span { box-shadow: var(--focus-ring); }
 
-.cat { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.cat { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+/* Next to a badge the name gives way, not the badge */
+.cat-name { overflow: hidden; text-overflow: ellipsis; }
+.cat .badge { flex: none; }
 .cat i { width: 8px; height: 8px; border-radius: 999px; background: var(--cat-other); flex: none; }
 .c1 { background: var(--cat-1) !important; } .c2 { background: var(--cat-2) !important; } .c3 { background: var(--cat-3) !important; }
 .c4 { background: var(--cat-4) !important; } .c5 { background: var(--cat-5) !important; } .c6 { background: var(--cat-6) !important; }

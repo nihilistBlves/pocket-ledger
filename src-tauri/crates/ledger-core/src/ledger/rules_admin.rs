@@ -12,7 +12,9 @@ use serde::{Deserialize, Serialize};
 use super::period::{iso, parse_date};
 use super::{LedgerError, Result, EFFECTIVE_DATE};
 use crate::normalize::normalize_text;
-use crate::rules::{categorize, is_rule_target, load_rules, rule_matches, StoredRule, TxView};
+use crate::rules::{
+    categorize, is_rule_target, load_rules, merchant_of, rule_matches, StoredRule, TxView,
+};
 
 pub const MAX_PATTERN_CHARS: usize = 100;
 /// Length of the window (in days, `today` included) used to test and apply a rule.
@@ -60,6 +62,8 @@ pub struct RuleRow {
     pub needs_review: bool,
     /// Movements that currently hold the category because of this rule.
     pub affected_rows: i64,
+    /// Made by AI and not touched by the owner since (docs/decisions/phase-c.md).
+    pub ai: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -155,7 +159,8 @@ pub fn list_rules(conn: &Connection) -> Result<Vec<RuleRow>> {
                 r.priority, r.origin, a.name, c.name, pc.name, r.hits, r.last_hit_at, r.created_at,
                 r.needs_review,
                 (SELECT count(*) FROM transactions t
-                  WHERE t.rule_id = r.id AND t.category_source IN ('rule', 'learned'))
+                  WHERE t.rule_id = r.id AND t.category_source IN ('rule', 'learned')),
+                r.id IN (SELECT rule_id FROM ai_rules)
          FROM rules r
          LEFT JOIN accounts a ON a.id = r.account_id
          JOIN categories c ON c.id = r.category_id
@@ -183,6 +188,7 @@ pub fn list_rules(conn: &Connection) -> Result<Vec<RuleRow>> {
                 created_at: r.get(14)?,
                 needs_review: r.get(15)?,
                 affected_rows: r.get(16)?,
+                ai: r.get(17)?,
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -248,6 +254,7 @@ fn view_of(row: &WindowRow) -> TxView {
         category_source: row.source.clone(),
         counterparty: normalize_text(row.counterparty.as_deref().unwrap_or("")),
         description: normalize_text(&row.description),
+        merchant: merchant_of(&row.description, row.counterparty.as_deref()),
     }
 }
 
@@ -341,6 +348,7 @@ pub fn save_rule(
                     id
                 ],
             )?;
+            crate::ai::labels::owner_edited_rule(&dbtx, id)?;
             id
         }
         None => {
@@ -414,6 +422,7 @@ pub fn delete_rule(conn: &Connection, id: i64) -> Result<()> {
     let dbtx = conn.unchecked_transaction()?;
     require_rule(&dbtx, id)?;
     let freed = release_if_suspended(&dbtx, id)?;
+    crate::ai::labels::owner_deleted_rule(&dbtx, id)?;
     dbtx.execute("DELETE FROM rules WHERE id = ?1", [id])?;
     categorize(&dbtx, &freed)?;
     dbtx.commit()?;

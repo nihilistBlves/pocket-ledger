@@ -150,6 +150,7 @@
                     <span>{{ r.description }}</span>
                     @if (r.status === 'pending') { <span class="badge badge-strong">{{ l.pending }}</span> }
                     @if (r.stale) { <span class="badge badge-neutral">{{ t.stale }}</span> }
+                    @if (r.aiLabel) { <span class="badge badge-accent" [attr.title]="l.aiLabel"><span aria-hidden="true">{{ l.ai }}</span><span class="sr-only">{{ l.aiLabel }}</span></span> }
                   </div>
                   <div class="r-sub">{{ rowCategory(r) }} · {{ r.accountName }}@if (subLine(r); as sub) { · {{ sub }} }@for (tag of r.tags; track tag) { <span class="hash">#{{ tag }}</span> }</div>
                 </div>
@@ -204,6 +205,7 @@
           </select>
           <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" /></svg>
         </span>
+        @if (row.aiLabel) { <p class="muted ai-note"><span class="badge badge-accent">{{ l.ai }}</span> {{ t.aiNote }}</p> }
       </div>
       @if (row.isTransfer) {
         <button type="button" class="btn btn-secondary" [disabled]="saving()" (click)="unlink()">{{ t.unlink }}</button>

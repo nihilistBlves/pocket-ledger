@@ -1,0 +1,161 @@
+<section class="card sec" aria-labelledby="h-ai-labels">
+  <h2 class="title-sm" id="h-ai-labels">{{ a.title }}</h2>
+  <p class="body">{{ a.intro }}</p>
+
+  @if (error(); as err) {
+    <div class="banner is-error" role="alert">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-alert" /></svg>
+      <div class="banner-body">{{ err.message }}</div>
+      <button type="button" class="btn-icon" [attr.aria-label]="a.dismiss" (click)="error.set(null)">
+        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x" /></svg>
+      </button>
+    </div>
+  }
+  <p class="ok" role="status" data-test="notice">{{ notice() }}</p>
+
+  @if (view(); as v) {
+    <div class="group">
+      <h3>{{ a.askTitle }}</h3>
+      @if (working() === 'send') {
+        <p class="status" role="status">{{ a.sending }}</p>
+      } @else if (v.state !== 'ready') {
+        <p class="status" data-test="state">{{ a.states[v.state] }}</p>
+      } @else if (v.merchants === 0) {
+        <p class="status" data-test="state">{{ a.nothing }}</p>
+      } @else if (confirming() === 'send') {
+        <div class="confirm" role="group" aria-labelledby="ai-send-q">
+          <p id="ai-send-q" data-test="send-question">{{ a.sendQuestion(v.merchants, v.requests) }}</p>
+          <div class="actions">
+            <button type="button" class="btn btn-primary" (click)="send()">{{ a.sendYes }}</button>
+            <button type="button" class="btn btn-secondary" (click)="confirming.set(null)">{{ a.cancel }}</button>
+          </div>
+        </div>
+      } @else {
+        <p class="status" data-test="state">{{ a.pending(v.merchants) }}</p>
+        <div class="actions">
+          <button type="button" class="btn btn-primary" [disabled]="!!working()" (click)="confirming.set('send')">
+            {{ a.ask }}
+          </button>
+        </div>
+      }
+      <p class="hint muted">{{ a.askHint }}</p>
+    </div>
+
+    @if (v.proposals.length) {
+      <div class="group">
+        <h3 id="h-ai-review" tabindex="-1" #reviewTitle>{{ a.reviewTitle(v.proposals.length) }}</h3>
+        <p class="hint muted">{{ a.reviewHint }}</p>
+        <ul class="review" aria-labelledby="h-ai-review">
+          @for (p of visible(); track p.id) {
+            <li data-test="proposal">
+              <div class="who">
+                <strong>{{ p.name ?? p.counterparty ?? p.description }}</strong>
+                <span class="muted original-text">{{ p.description }}@if (p.counterparty) { · {{ p.counterparty }} }</span>
+                <span class="muted num">{{ a.detail(p.movements, date(p.last_date), p.confidence) }}</span>
+              </div>
+              <span class="select">
+                <select
+                  [attr.aria-label]="a.categoryOf(p.name ?? p.description)"
+                  [disabled]="!!working()"
+                  (change)="choose(p, $event)"
+                >
+                  @for (o of options()[p.direction]; track o.id) {
+                    <option [value]="o.id" [selected]="o.id === categoryOf(p)">{{ o.label }}</option>
+                  }
+                </select>
+                <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" /></svg>
+              </span>
+              <div class="actions">
+                <button type="button" class="btn btn-secondary btn-sm" [disabled]="!!working()" (click)="save(p)">
+                  {{ categoryOf(p) === p.category_id ? a.accept : a.change }}
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" [disabled]="!!working()" (click)="reject(p)">
+                  {{ a.reject }}
+                </button>
+              </div>
+            </li>
+          }
+        </ul>
+        @if (visible().length < v.proposals.length) {
+          <div class="actions">
+            <button type="button" class="btn btn-secondary btn-sm" (click)="more()">{{ a.more }}</button>
+          </div>
+        }
+      </div>
+    }
+
+    @if (v.applied_rules) {
+      <div class="group">
+        <h3>{{ a.appliedTitle }}</h3>
+        <p class="status" data-test="applied">
+          <span class="badge badge-accent">{{ a.mark }}</span> {{ a.applied(v.applied_movements, v.applied_rules) }}
+        </p>
+        @if (confirming() === 'undo') {
+          <div class="confirm" role="group" aria-labelledby="ai-undo-q">
+            <p id="ai-undo-q">{{ a.undoQuestion }}</p>
+            <div class="actions">
+              <button type="button" class="btn btn-secondary btn-danger" (click)="undo()">{{ a.undoYes }}</button>
+              <button type="button" class="btn btn-secondary" (click)="confirming.set(null)">{{ a.cancel }}</button>
+            </div>
+          </div>
+        } @else {
+          <div class="actions">
+            <button type="button" class="btn btn-secondary" [disabled]="!!working()" (click)="confirming.set('undo')">
+              {{ a.undo }}
+            </button>
+          </div>
+        }
+      </div>
+    }
+
+    @if (v.state === 'ready' || evaluation()) {
+      <div class="group">
+        <h3>{{ a.evalTitle }}</h3>
+        <p class="hint muted">{{ a.evalHint }}</p>
+        @if (working() === 'evaluate') {
+          <p class="status" role="status">{{ a.evaluating }}</p>
+        } @else if (v.evaluation_movements === 0) {
+          <p class="status">{{ a.evalNothing }}</p>
+        } @else if (confirming() === 'evaluate') {
+          <div class="confirm" role="group" aria-labelledby="ai-eval-q">
+            <p id="ai-eval-q">{{ a.evalQuestion(v.evaluation_merchants, v.evaluation_movements) }}</p>
+            <div class="actions">
+              <button type="button" class="btn btn-primary" (click)="evaluate()">{{ a.sendYes }}</button>
+              <button type="button" class="btn btn-secondary" (click)="confirming.set(null)">{{ a.cancel }}</button>
+            </div>
+          </div>
+        } @else if (v.state === 'ready') {
+          <div class="actions">
+            <button type="button" class="btn btn-secondary" [disabled]="!!working()" (click)="confirming.set('evaluate')">
+              {{ a.evaluate }}
+            </button>
+          </div>
+        }
+        @if (evaluation(); as e) {
+          <table class="tbl eval" data-test="evaluation">
+            <caption class="hint muted">{{ a.evalResult(e.movements, e.merchants) }}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{{ a.evalMin }}</th>
+                <th scope="col" class="r">{{ a.evalLabelled }}</th>
+                <th scope="col" class="r">{{ a.evalRight }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of e.rows; track row.min_confidence) {
+                <tr>
+                  <td class="num">
+                    {{ row.min_confidence }}
+                    @if (row.min_confidence === e.apply_min_confidence) { <span class="muted">{{ a.evalCurrent }}</span> }
+                  </td>
+                  <td class="r num">{{ row.movements }}</td>
+                  <td class="r num">{{ a.share(row.right, row.movements) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+      </div>
+    }
+  }
+</section>

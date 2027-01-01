@@ -52,6 +52,8 @@ export interface TxRow {
   parentCategoryId: number | null;
   parentCategoryName: string | null;
   categorySource: CategorySource;
+  /** The category was put by AI and the owner has not touched it. */
+  aiLabel: boolean;
   isTransfer: boolean;
   transferPeerId: number | null;
   transferPeerAccountName: string | null;
@@ -181,6 +183,8 @@ export interface RuleRow extends RuleInput {
   createdAt: string;
   needsReview: boolean;
   affectedRows: number;
+  /** Made by AI and not touched by the owner since. */
+  ai: boolean;
 }
 
 export interface SaveRuleResult {

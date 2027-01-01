@@ -1,3 +1,4 @@
+mod ai_commands;
 mod backup_commands;
 mod bank_commands;
 mod bank_config;
@@ -76,6 +77,18 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             app_info,
+            ai_commands::ai_status,
+            ai_commands::ai_preview,
+            ai_commands::ai_set_enabled,
+            ai_commands::ai_set_feature,
+            ai_commands::ai_save_key,
+            ai_commands::ai_delete_key,
+            ai_commands::ai_check_key,
+            ai_commands::ai_labels_overview,
+            ai_commands::ai_labels_suggest,
+            ai_commands::ai_label_decide,
+            ai_commands::ai_labels_undo,
+            ai_commands::ai_labels_evaluate,
             backup_commands::app_mode,
             backup_commands::backup_status,
             backup_commands::backup_check_passphrase,

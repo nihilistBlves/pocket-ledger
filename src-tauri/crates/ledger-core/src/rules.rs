@@ -21,7 +21,7 @@ pub enum RuleField {
 }
 
 impl RuleField {
-    fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             RuleField::Counterparty => "counterparty",
             RuleField::Description => "description",
@@ -54,7 +54,7 @@ pub enum RuleDirection {
 }
 
 impl RuleDirection {
-    fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             RuleDirection::Any => "any",
             RuleDirection::In => "in",
@@ -62,7 +62,7 @@ impl RuleDirection {
         }
     }
 
-    fn of_amount(amount_cents: i64) -> Self {
+    pub(crate) fn of_amount(amount_cents: i64) -> Self {
         match amount_cents.signum() {
             1 => RuleDirection::In,
             -1 => RuleDirection::Out,
@@ -97,6 +97,23 @@ impl NewRule {
             priority: 0,
         }
     }
+}
+
+/// Who a transaction is with, as learned rules identify it: the merchant key and the
+/// text it was taken from.
+pub(crate) fn merchant_of(
+    description: &str,
+    counterparty: Option<&str>,
+) -> Option<(String, RuleField)> {
+    let key = merchant_key(description, counterparty)?;
+    // merchant_key uses the counterparty whenever it has any text.
+    let has_counterparty = !normalize_text(counterparty.unwrap_or("")).is_empty();
+    let field = if has_counterparty {
+        RuleField::Counterparty
+    } else {
+        RuleField::Description
+    };
+    Some((key, field))
 }
 
 /// Inserts a user rule (origin 'manual') and returns its id. An empty pattern
@@ -142,6 +159,8 @@ pub(crate) struct TxView {
     pub(crate) category_source: String,
     pub(crate) counterparty: String,
     pub(crate) description: String,
+    /// What [`merchant_of`] says about it.
+    pub(crate) merchant: Option<(String, RuleField)>,
 }
 
 /// Whether a rule may point to this category: income and expense only, never the
@@ -183,18 +202,21 @@ pub(crate) fn load_rules(conn: &Connection) -> Result<Vec<StoredRule>> {
     Ok(rules)
 }
 
-fn load_view(conn: &Connection, id: i64) -> Result<Option<TxView>> {
+pub(crate) fn load_view(conn: &Connection, id: i64) -> Result<Option<TxView>> {
     conn.query_row(
         "SELECT account_id, amount_cents, category_source, counterparty, description
          FROM transactions WHERE id = ?1",
         [id],
         |r| {
+            let counterparty: Option<String> = r.get(3)?;
+            let description: String = r.get(4)?;
             Ok(TxView {
                 account_id: r.get(0)?,
                 amount_cents: r.get(1)?,
                 category_source: r.get(2)?,
-                counterparty: normalize_text(&r.get::<_, Option<String>>(3)?.unwrap_or_default()),
-                description: normalize_text(&r.get::<_, String>(4)?),
+                merchant: merchant_of(&description, counterparty.as_deref()),
+                counterparty: normalize_text(&counterparty.unwrap_or_default()),
+                description: normalize_text(&description),
             })
         },
     )
@@ -225,6 +247,16 @@ pub(crate) fn rule_matches(rule: &StoredRule, tx: &TxView) -> bool {
     if !direction_ok {
         return false;
     }
+    // A merchant key leaves out the numbers in the middle of the text, so a rule made
+    // from one may not be a literal part of it.
+    if let Some((key, field)) = &tx.merchant {
+        if rule.match_type == "contains"
+            && *key == rule.pattern
+            && (rule.field == "any" || rule.field == field.as_str())
+        {
+            return true;
+        }
+    }
     match rule.field.as_str() {
         "counterparty" => text_matches(rule, &tx.counterparty),
         "description" => text_matches(rule, &tx.description),
@@ -241,6 +273,10 @@ pub fn categorize(conn: &Connection, tx_ids: &[i64]) -> Result<usize> {
     if rules.is_empty() {
         return Ok(0);
     }
+    let ai_rules: Vec<i64> = conn
+        .prepare("SELECT rule_id FROM ai_rules")?
+        .query_map([], |r| r.get(0))?
+        .collect::<Result<_>>()?;
     let mut categorized = 0;
     for &id in tx_ids {
         let Some(tx) = load_view(conn, id)? else {
@@ -252,6 +288,11 @@ pub fn categorize(conn: &Connection, tx_ids: &[i64]) -> Result<usize> {
         let Some(rule) = rules.iter().find(|r| rule_matches(r, &tx)) else {
             continue;
         };
+        // A rule made by AI only fills gaps: it never replaces a category that came from
+        // somewhere else, which could not be given back when undoing it.
+        if tx.category_source != "none" && ai_rules.contains(&rule.id) {
+            continue;
+        }
         let source = if rule.origin == "manual" {
             "rule"
         } else {
@@ -324,57 +365,24 @@ pub fn learn_from_correction(
         });
     }
 
-    let Some(key) = merchant_key(&description, counterparty.as_deref()) else {
+    let Some((key, field)) = merchant_of(&description, counterparty.as_deref()) else {
         return Ok(LearnOutcome {
             rule_id: None,
             recategorized: 0,
         });
     };
-    // merchant_key uses the counterparty whenever it has any text.
-    let has_counterparty = !normalize_text(counterparty.as_deref().unwrap_or("")).is_empty();
-    let field = if has_counterparty {
-        RuleField::Counterparty
-    } else {
-        RuleField::Description
-    };
-    let direction = RuleDirection::of_amount(amount);
-
-    let existing: Option<(i64, String, i64)> = conn
-        .query_row(
-            "SELECT id, origin, category_id FROM rules
-             WHERE pattern = ?1 AND field = ?2 AND match_type = 'contains'
-               AND account_id IS NULL AND direction = ?3",
-            params![key, field.as_str(), direction.as_str()],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-        )
-        .optional()?;
-
-    let rule_id = match existing {
-        Some((_, origin, _)) if origin == "manual" => {
-            // A rule the user wrote by hand is never changed by learning.
-            return Ok(LearnOutcome {
-                rule_id: None,
-                recategorized: 0,
-            });
-        }
-        Some((id, _, current_category)) => {
-            if current_category != category_id {
-                // Repointed to an allowed category, so there is nothing left to review.
-                conn.execute(
-                    "UPDATE rules SET category_id = ?1, needs_review = 0 WHERE id = ?2",
-                    params![category_id, id],
-                )?;
-            }
-            id
-        }
-        None => {
-            conn.execute(
-                "INSERT INTO rules (pattern, field, match_type, account_id, direction, category_id, origin)
-                 VALUES (?1, ?2, 'contains', NULL, ?3, ?4, 'learned')",
-                params![key, field.as_str(), direction.as_str(), category_id],
-            )?;
-            conn.last_insert_rowid()
-        }
+    let Some(rule_id) = learn_rule(
+        conn,
+        &key,
+        field,
+        RuleDirection::of_amount(amount),
+        category_id,
+    )?
+    else {
+        return Ok(LearnOutcome {
+            rule_id: None,
+            recategorized: 0,
+        });
     };
 
     // Other transactions with the same merchant key, not manual and not transfers.
@@ -402,6 +410,58 @@ pub fn learn_from_correction(
     })
 }
 
+/// Creates or repoints the learned rule of a merchant after a decision of the owner.
+/// `None` when a rule the user wrote by hand is there: learning never changes it. A
+/// label of Claude for that merchant becomes the owner's.
+pub(crate) fn learn_rule(
+    conn: &Connection,
+    key: &str,
+    field: RuleField,
+    direction: RuleDirection,
+    category_id: i64,
+) -> Result<Option<i64>> {
+    let existing: Option<(i64, String, i64)> = conn
+        .query_row(
+            "SELECT id, origin, category_id FROM rules
+             WHERE pattern = ?1 AND field = ?2 AND match_type = 'contains'
+               AND account_id IS NULL AND direction = ?3",
+            params![key, field.as_str(), direction.as_str()],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .optional()?;
+
+    let rule_id = match existing {
+        Some((_, origin, _)) if origin == "manual" => {
+            return Ok(None);
+        }
+        Some((id, _, current_category)) => {
+            if current_category != category_id {
+                // Repointed to an allowed category, so there is nothing left to review.
+                conn.execute(
+                    "UPDATE rules SET category_id = ?1, needs_review = 0 WHERE id = ?2",
+                    params![category_id, id],
+                )?;
+            }
+            // Rules made by AI have a lower priority than the owner's.
+            conn.execute(
+                "UPDATE rules SET priority = 0 WHERE id = ?1 AND priority < 0",
+                [id],
+            )?;
+            id
+        }
+        None => {
+            conn.execute(
+                "INSERT INTO rules (pattern, field, match_type, account_id, direction, category_id, origin)
+                 VALUES (?1, ?2, 'contains', NULL, ?3, ?4, 'learned')",
+                params![key, field.as_str(), direction.as_str(), category_id],
+            )?;
+            conn.last_insert_rowid()
+        }
+    };
+    crate::ai::labels::owner_chose(conn, key, field, direction, category_id, rule_id)?;
+    Ok(Some(rule_id))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -422,6 +482,35 @@ mod tests {
             id,
         )
         .unwrap()
+    }
+
+    /// The shape of a real bank: wallet, shop, masked card and date in one text, with
+    /// no counterparty. Everything here is invented.
+    #[test]
+    fn a_correction_reaches_the_next_card_payments_of_the_same_shop() {
+        let f = fixture();
+        let groceries = category_id(&f.conn, "food.groceries");
+        let card = |wallet: &str, shop: &str, day: u32| {
+            raw_booked(
+                &f.conn,
+                f.own_a,
+                "2027-01-10",
+                -500,
+                &format!("{wallet}COMPRA EN {shop}, CON LA TARJETA : XXXXXXXXXXXX1234 EL 2027-01-{day:02}"),
+            )
+        };
+        let first = card("Apple pay: ", "TIENDA 24 LUNA", 2);
+        let before = card("", "TIENDA 24 LUNA", 3);
+        assert_eq!(
+            learn_from_correction(&f.conn, first, groceries).unwrap().recategorized,
+            1
+        );
+        let later = card("Apple pay: ", "TIENDA 31 LUNA", 9);
+        let other = card("Apple pay: ", "TIENDA SOL", 9);
+        categorize(&f.conn, &[later, other]).unwrap();
+        for (id, expected) in [(before, Some(groceries)), (later, Some(groceries)), (other, None)] {
+            assert_eq!(cat_of(&f, id), expected);
+        }
     }
 
     #[test]

@@ -9,7 +9,8 @@ use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
 
 /// Leading phrases that describe the operation, not the merchant.
 /// Longer phrases first, so "COMPRA TARJ" wins over "COMPRA".
-const LEADING_NOISE: [&str; 17] = [
+const LEADING_NOISE: [&str; 18] = [
+    "APPLE PAY",
     "COMPRA TARJ",
     "COMPRA EN",
     "PAGO MOVIL",
@@ -28,6 +29,9 @@ const LEADING_NOISE: [&str; 17] = [
     "EN",
     "A",
 ];
+
+/// What some banks write after the shop: "..., CON LA TARJETA : XXXX1234 EL 2027-01-02".
+const CARD_TRAILER: [&str; 3] = ["CON", "LA", "TARJETA"];
 
 /// Minimum length (in characters) for a merchant key to be useful.
 const MIN_KEY_CHARS: usize = 3;
@@ -72,8 +76,15 @@ pub fn merchant_key(description: &str, counterparty: Option<&str>) -> Option<Str
 fn strip_noise(normalized: &str) -> String {
     let mut tokens: Vec<&str> = normalized
         .split(' ')
-        .filter(|t| !t.is_empty() && !is_digits(t) && !is_card_mask(t))
+        .filter(|t| !t.is_empty() && !is_digits(t) && !is_card_mask(t) && !is_code(t))
         .collect();
+    if let Some(at) = tokens
+        .windows(CARD_TRAILER.len())
+        .position(|w| w == CARD_TRAILER)
+        .filter(|at| *at > 0)
+    {
+        tokens.truncate(at);
+    }
 
     // Drop leading operation words, repeatedly ("PAGO MOVIL A FAVOR DE ...").
     'again: loop {
@@ -91,6 +102,13 @@ fn strip_noise(normalized: &str) -> String {
 
 fn is_digits(token: &str) -> bool {
     token.chars().all(|c| c.is_ascii_digit())
+}
+
+/// An order code that changes with every purchase, such as "HQZ4XJEDB7".
+fn is_code(token: &str) -> bool {
+    token.len() >= 8
+        && token.chars().any(|c| c.is_ascii_digit())
+        && token.chars().any(|c| c.is_ascii_alphabetic())
 }
 
 /// "XXXX1234" style masks (the "****1234" form turns into plain digits).
@@ -121,7 +139,19 @@ mod tests {
 
     #[test]
     fn merchant_key_table() {
-        let cases: [(&str, Option<&str>, Option<&str>); 14] = [
+        let cases: [(&str, Option<&str>, Option<&str>); 18] = [
+            (
+                "Apple pay: COMPRA EN TREBOLINA NORTE 28 2, CON LA TARJETA : XXXXXXXXXXXX1234 EL 2027-01-02",
+                None,
+                Some("TREBOLINA NORTE"),
+            ),
+            (
+                "COMPRA EN TREBOLINA.COM/BILL, CON LA TARJETA : XXXXXXXXXXXX1234 EL 2027-01-02",
+                None,
+                Some("TREBOLINA COM BILL"),
+            ),
+            ("COMPRA EN TREBOLINA *HQZ4XJEDB7", None, Some("TREBOLINA")),
+            ("Apple pay", None, None),
             (
                 "COMPRA TARJ. 1234 CAFETERIA LUNA",
                 None,

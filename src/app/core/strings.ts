@@ -31,6 +31,8 @@ export const STRINGS = {
     nextMonth: 'Mes siguiente',
     allTime: 'Todo el historial',
     uncategorized: 'Sin categoría',
+    ai: 'IA',
+    aiLabel: 'Categoría puesta por la IA',
     transfer: 'Transferencia interna',
     pending: 'Pendiente',
     booked: 'Contabilizado',
@@ -137,6 +139,7 @@ export const STRINGS = {
     rejectTransfer: 'No lo es',
     confirmedTransfer: 'Transferencia confirmada.',
     rejectedTransfer: 'No se volverá a proponer ese par.',
+    aiNote: 'La puso la IA. Si la cambias, se aprende para las siguientes.',
     transferNote: 'Transferencia entre tus cuentas: no cuenta como ingreso ni gasto.',
     unlink: 'Deshacer transferencia interna',
     save: 'Guardar cambios',
@@ -277,6 +280,10 @@ export const STRINGS = {
     onlyDirOut: 'Solo cargos',
     manual: 'Manual',
     learned: 'Aprendida',
+    aiShort: 'IA',
+    ai: 'Creada por la IA',
+    aiBanner: (date: string) =>
+      `Creada por la IA el ${date}. Si la guardas pasa a ser tuya; si la eliminas, no se vuelve a sugerir.`,
     priorityHigh: 'Prioridad alta',
     priorityNormal: 'Prioridad normal',
     priorityLow: 'Prioridad baja',
@@ -753,6 +760,138 @@ export const STRINGS = {
       pick: 'Elegir archivo .pem…',
       remove: 'Quitar',
       dismiss: 'Cerrar aviso',
+    },
+    ai: {
+      title: 'Inteligencia',
+      intro:
+        'Funciones opcionales con la API de Claude, de Anthropic. La aplicación funciona igual sin ellas, sin clave y sin conexión.',
+      dismiss: 'Cerrar aviso',
+      keyTitle: 'Clave de la API',
+      keySaved: 'Clave guardada en el almacén de credenciales de Windows',
+      keyNone: 'No hay ninguna clave guardada',
+      keyLabel: 'Pega tu clave de la API de Claude',
+      keyHint: 'La clave no se vuelve a mostrar y no entra en las copias de seguridad.',
+      save: 'Guardar clave',
+      replace: 'Cambiar clave',
+      cancel: 'Cancelar',
+      check: 'Comprobar',
+      checking: 'Comprobando…',
+      checked: 'La clave funciona.',
+      checkHint: 'Comprobar hace una petición mínima a Anthropic, sin datos tuyos, que cuesta menos de un céntimo.',
+      checkNeedsOn: 'Activa la IA para poder comprobar la clave.',
+      delete: 'Borrar clave',
+      deleteQuestion: '¿Borrar la clave de la API de este equipo?',
+      deleteYes: 'Sí, borrar',
+      paused: {
+        invalid_key:
+          'IA en pausa: Anthropic no acepta la clave. Guarda una nueva o compruébala.',
+        no_credit:
+          'IA en pausa: no queda crédito en la API. No se ha cobrado nada de más. Vuelve a comprobar la clave cuando haya crédito.',
+      },
+      consentTitle: 'Qué se envía',
+      sent: 'Con la IA activada, la aplicación puede enviar a Anthropic: nombres de comercios, el sentido y el importe aproximado de movimientos sueltos, las categorías que has corregido (como ejemplo), totales por categoría y mes, la periodicidad de los pagos recurrentes, nombres de categorías, presupuestos y objetivos, y lo que escribas en el chat, pasado por el mismo filtro.',
+      neverSent:
+        'Nunca se envían IBAN, números de cuenta o tarjeta, importes exactos de un movimiento, notas, etiquetas, referencias ni copias de seguridad. Los nombres de personas que la aplicación reconoce, también el tuyo, se cambian por PERSONA_1, PERSONA_2…',
+      names:
+        'En un pago con tarjeta, un nombre que la aplicación no reconoce se toma por el de una tienda y se envía. Si es un nombre de persona poco frecuente, puede llegar a Anthropic. En los Bizum, las transferencias y los recibos, lo que no se reconoce como empresa no se envía.',      retention:
+        'Anthropic borra lo recibido por la API en 30 días por defecto (hasta 2 años si sus sistemas de seguridad lo marcan) y no lo usa para entrenar sin permiso. El filtro no es perfecto: los comercios y los patrones de gasto siguen hablando de ti.',
+      enable: 'Activar la IA',
+      enableHint: 'Al marcarlo aceptas el envío descrito arriba. Desactivada no se envía nada.',
+      featuresTitle: 'Funciones',
+      unavailable: 'Todavía no disponible',
+      features: {
+        categorization: 'Categorías sugeridas',
+        recurring: 'Pagos recurrentes',
+        forecast: 'Previsión de saldo',
+        weekly_brief: 'Resumen semanal',
+        monthly_analysis: 'Análisis del mes',
+        recommendations: 'Recomendaciones',
+        chat: 'Preguntar a tus finanzas',
+      } as Record<string, string>,
+      spendTitle: 'Gasto',
+      spent: (month: string, amount: string) => `Gasto de ${month}: ${amount}`,
+      spendLabel: 'Gasto del mes sobre el límite de parada',
+      limits: (notice: string, stop: string) => `Aviso a los ${notice} y parada a los ${stop} al mes (mes natural, UTC).`,
+      consoleLimit:
+        'El tope de 15 USD se configura aparte, en la Console de Anthropic: la aplicación no puede ponerlo por ti.',
+      overNotice: 'Has pasado el aviso de gasto de este mes.',
+      overStop: 'Límite alcanzado: la IA queda parada hasta el mes que viene.',
+      keyChecks: 'Comprobaciones de clave',
+      previewShow: 'Ver lo que se envía',
+      previewHide: 'Ocultar el ejemplo',
+      previewIntro:
+        'Ejemplo con datos inventados, filtrados igual que los tuyos. Abrirlo no envía nada.',
+      previewOriginal: 'Datos de partida (inventados)',
+      previewRequest: 'Petición exacta',
+      previewModel: (model: string) => `Modelo: ${model}`,
+    },
+    aiLabels: {
+      title: 'Categorías sugeridas',
+      intro:
+        'Claude propone una categoría para los comercios que no la tienen. Tus reglas y las categorías que pones a mano siempre mandan.',
+      dismiss: 'Cerrar aviso',
+      cancel: 'Cancelar',
+      mark: 'IA',
+      askTitle: 'Comercios sin categoría',
+      askHint:
+        'Solo se envía cuando tú lo pides. Los Bizum, las transferencias y los pagos a personas quedan fuera, y no se vuelve a preguntar por un comercio ya respondido.',
+      states: {
+        off: 'La IA está desactivada. Actívala en «Inteligencia» para pedir sugerencias.',
+        feature_off: 'Activa «Categorías sugeridas» en «Inteligencia» para pedir sugerencias.',
+        no_key: 'Falta la clave de la API. Guárdala en «Inteligencia».',
+        invalid_key: 'En pausa: Anthropic no acepta la clave.',
+        no_credit: 'En pausa: no queda crédito en la API.',
+        limit: 'Límite de gasto alcanzado: no se pueden pedir más sugerencias este mes.',
+      } as Record<string, string>,
+      nothing: 'No hay comercios nuevos por los que preguntar.',
+      pending: (n: number) =>
+        n === 1 ? 'Hay 1 comercio sin categoría.' : `Hay ${n} comercios sin categoría.`,
+      ask: 'Pedir sugerencias',
+      sendQuestion: (merchants: number, requests: number) =>
+        `¿Enviar ${merchants === 1 ? '1 comercio' : `${merchants} comercios`} a Anthropic en ${requests === 1 ? '1 petición' : `${requests} peticiones`}? De cada uno van el nombre filtrado, el sentido y el importe aproximado.`,
+      sendYes: 'Enviar',
+      sending: 'Preguntando a Claude… puede tardar unos minutos',
+      done: (r: { applied: number; movements: number; proposed: number; left: number }) =>
+        `Aplicadas: ${r.applied} (${r.movements === 1 ? '1 movimiento' : `${r.movements} movimientos`}). Por revisar: ${r.proposed}. Sin sugerencia: ${r.left}.`,
+      stopped: (reason: string) => `Se ha parado antes de terminar: ${reason}`,
+      reviewTitle: (n: number) => `Por revisar (${n})`,
+      reviewHint:
+        'Claude no está seguro de estas. Al aceptar o cambiar una se crea una regla tuya; si la rechazas, no se vuelve a proponer.',
+      detail: (movements: number, date: string, confidence: number) =>
+        `${movements === 1 ? '1 movimiento' : `${movements} movimientos`} · último ${date} · seguridad ${confidence} de 100`,
+      categoryOf: (name: string) => `Categoría de ${name}`,
+      accept: 'Aceptar',
+      change: 'Guardar cambio',
+      reject: 'Rechazar',
+      more: 'Ver más',
+      saved: (n: number) =>
+        n === 1 ? 'Guardado: 1 movimiento con categoría.' : `Guardado: ${n} movimientos con categoría.`,
+      rejected: 'Sugerencia rechazada.',
+      appliedTitle: 'Aplicadas por la IA',
+      applied: (movements: number, rules: number) =>
+        `${movements === 1 ? '1 movimiento' : `${movements} movimientos`} de ${rules === 1 ? '1 comercio' : `${rules} comercios`}`,
+      undo: 'Deshacer todas',
+      undoQuestion:
+        '¿Quitar todas las categorías que puso la IA? Las que aceptaste o cambiaste se quedan. Las quitadas vuelven a la lista por revisar.',
+      undoYes: 'Sí, quitar',
+      undone: (n: number) =>
+        n === 1 ? 'Se ha quitado la categoría de 1 movimiento.' : `Se ha quitado la categoría de ${n} movimientos.`,
+      evalTitle: 'Medir la precisión',
+      evalHint:
+        'Pregunta por comercios que ya clasificaste a mano y compara las respuestas. No cambia ninguna categoría y el resultado no se guarda. El objetivo es acertar al menos el 90 % de lo que se aplica.',
+      evalNothing: 'Todavía no has puesto categorías a mano con las que comparar.',
+      evaluate: 'Medir',
+      evalQuestion: (merchants: number, movements: number) =>
+        `¿Enviar ${merchants === 1 ? '1 comercio' : `${merchants} comercios`} a Anthropic? Equivalen a ${movements === 1 ? '1 movimiento' : `${movements} movimientos`}. Cuesta lo mismo que pedir sugerencias.`,
+      evaluating: 'Midiendo… puede tardar unos minutos',
+      evalResult: (movements: number, merchants: number) =>
+        `Sobre ${movements} movimientos de ${merchants} comercios`,
+      evalMin: 'Seguridad mínima',
+      evalLabelled: 'Con categoría',
+      evalRight: 'Acertados',
+      evalCurrent: '(la que se aplica)',
+      share: (right: number, total: number) =>
+        total === 0 ? '—' : `${right} (${Math.floor((right * 100) / total)} %)`,
     },
   },
   recovery: {

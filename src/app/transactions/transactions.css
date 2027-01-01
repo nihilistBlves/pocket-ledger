@@ -41,6 +41,7 @@ fieldset.plain legend { padding: 0; }
 .detail-amount { margin-top: 8px; font-size: 34px; font-weight: 600; line-height: 1.13; letter-spacing: -0.8px; color: var(--text); }
 .detail-dl { margin-bottom: 20px; }
 .transfer-note { font-size: 13px; line-height: 1.4; }
+.ai-note { margin: 8px 0 0; font-size: 13px; line-height: 1.4; }
 .stack { display: flex; flex-direction: column; gap: 16px; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-height: 44px; padding: 6px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--field); }
 .chips input { flex: 1; min-width: 80px; height: 26px; border: 0; background: none; padding: 0 4px; color: var(--text); }

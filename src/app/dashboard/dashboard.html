@@ -176,7 +176,7 @@
                   <td class="r-main">
                     <span class="plate" aria-hidden="true"><i [class]="rowClass(r)"></i><b>{{ r.isTransfer ? '⇄' : rowCategory(r).charAt(0) }}</b></span>
                     <div class="r-body">
-                      <div class="r-title"><span>{{ r.description }}</span>@if (r.status === 'pending') { <span class="badge badge-strong">{{ l.pending }}</span> }</div>
+                      <div class="r-title"><span>{{ r.description }}</span>@if (r.status === 'pending') { <span class="badge badge-strong">{{ l.pending }}</span> }@if (r.aiLabel) { <span class="badge badge-accent" [attr.title]="l.aiLabel"><span aria-hidden="true">{{ l.ai }}</span><span class="sr-only">{{ l.aiLabel }}</span></span> }</div>
                       <div class="r-sub"><span class="num">{{ fmt.dayMonth(r.date) }}</span> · {{ rowCategory(r) }}</div>
                     </div>
                   </td>

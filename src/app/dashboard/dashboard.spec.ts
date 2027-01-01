@@ -12,7 +12,7 @@ function row(id: number, extra: Partial<TxRow> = {}): TxRow {
     description: `Comercio ${id}`, counterparty: null, remittance: null,
     categoryId: 10, categoryName: 'Supermercado', categoryKey: null, parentCategoryId: 1,
     parentCategoryName: 'Alimentación', categorySource: 'rule', isTransfer: false,
-    transferPeerId: null, transferPeerAccountName: null, notes: null, stale: false, tags: [], ...extra,
+    transferPeerId: null, transferPeerAccountName: null, notes: null, stale: false, aiLabel: false, tags: [], ...extra,
   };
 }
 
