@@ -38,7 +38,6 @@ schemars = "1"
 
 [dev-dependencies]
 anthropic = { version = "=0.5.0", default-features = false, features = ["rustls", "schemars", "test-util"] }
-http = "1"
 rsa = "0.10.0"
 rust_xlsxwriter = "0.102.0"
 tempfile = { workspace = true }
