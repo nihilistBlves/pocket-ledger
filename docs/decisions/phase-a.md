@@ -8,7 +8,7 @@ Approved by the owner on 2027-01-01, from the logic audit (findings F1-F10). Sch
 
 ## Rules to categories (F1, F8)
 
-- A rule, learned or created, only points to an **income or expense** category. Marking a movement by hand as "Transferencias internas" or "Sin categoría" applies to that movement only.
+- A rule, learned or created, only points to an **income or expense** category. Marking a movement by hand as "Transferencias internas" or "Sin categoría" applies to that movement only. One exception remains from phase 7: deleting a category and moving it to "Sin categoría" still repoints its rules there (that hides nothing from the totals).
 - Learned rules that already pointed elsewhere are kept but **suspended** (`rules.needs_review`) until the owner decides in Reglas. **Conservar** makes the rule apply again, including to uncategorized rows received meanwhile. **Eliminar** (or editing it into a valid rule) takes the category back from the rows it set, so they count again. Rows the owner categorized by hand are never touched.
 
 ## Pending movements (F2, F3)
