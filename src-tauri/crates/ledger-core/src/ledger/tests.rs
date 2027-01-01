@@ -670,7 +670,7 @@ fn a_suspended_rule_waits_for_the_owner() {
     assert_eq!(crate::rules::categorize(&f.conn, &[new]).unwrap(), 0);
     let listed = &crate::ledger::list_rules(&f.conn).unwrap()[0];
     assert!(listed.needs_review);
-    assert_eq!(listed.learned_rows, 1);
+    assert_eq!(listed.affected_rows, 1);
 
     assert_eq!(crate::ledger::keep_rule(&f.conn, rule).unwrap().recategorized, 1);
     assert!(!crate::ledger::list_rules(&f.conn).unwrap()[0].needs_review);
@@ -683,6 +683,63 @@ fn deleting_a_suspended_rule_brings_its_rows_back_into_the_totals() {
     let f = fixture();
     let (rule, _) = suspended_rule(&f);
     crate::ledger::delete_rule(&f.conn, rule).unwrap();
+    let d = dashboard(&f.conn, "2026-03", "2026-04-15").unwrap();
+    assert_eq!(d.totals.expense_cents, 3_000);
+}
+
+/// A manual rule to "transfer", as "crear regla" could store it in the released app:
+/// one row set by hand and one set by the rule.
+fn suspended_manual_rule(f: &Fixture) -> (i64, i64) {
+    let transfer = category_id(&f.conn, "transfer.internal");
+    f.conn
+        .execute(
+            "INSERT INTO rules (pattern, category_id, origin, needs_review)
+             VALUES ('ANA DEMO', ?1, 'manual', 1)",
+            [transfer],
+        )
+        .unwrap();
+    let rule = f.conn.last_insert_rowid();
+    let by_hand = tx(f, f.own_a, "2026-03-01", -1_000, "BIZUM DE ANA DEMO", Some("transfer.internal"));
+    let by_rule = tx(f, f.own_a, "2026-03-02", -3_000, "BIZUM DE ANA DEMO", None);
+    f.conn
+        .execute(
+            "UPDATE transactions SET category_id = ?1, category_source = 'rule', rule_id = ?2
+             WHERE id = ?3",
+            [transfer, rule, by_rule],
+        )
+        .unwrap();
+    (rule, by_hand)
+}
+
+#[test]
+fn deleting_a_suspended_manual_rule_brings_its_rows_back_into_the_totals() {
+    let f = fixture();
+    let (rule, by_hand) = suspended_manual_rule(&f);
+    assert_eq!(crate::ledger::list_rules(&f.conn).unwrap()[0].affected_rows, 1);
+    crate::ledger::delete_rule(&f.conn, rule).unwrap();
+    let d = dashboard(&f.conn, "2026-03", "2026-04-15").unwrap();
+    assert_eq!(d.totals.expense_cents, 3_000);
+    assert_eq!(
+        text_of(&f.conn, "SELECT category_source FROM transactions WHERE id = ?1", by_hand).as_deref(),
+        Some("manual")
+    );
+}
+
+#[test]
+fn editing_a_suspended_manual_rule_releases_its_rows() {
+    let f = fixture();
+    let (rule, _) = suspended_manual_rule(&f);
+    let input = crate::ledger::RuleInput {
+        pattern: "ANA DEMO".into(),
+        field: "any".into(),
+        match_type: "contains".into(),
+        account_id: None,
+        direction: "any".into(),
+        category_id: category_id(&f.conn, "leisure.going_out"),
+        priority: 0,
+    };
+    // Without "apply to existing", the released row still leaves the transfer category.
+    crate::ledger::save_rule(&f.conn, Some(rule), &input, false, "2026-03-31").unwrap();
     let d = dashboard(&f.conn, "2026-03", "2026-04-15").unwrap();
     assert_eq!(d.totals.expense_cents, 3_000);
 }

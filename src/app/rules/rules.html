@@ -21,8 +21,8 @@
       @for (r of toReview(); track r.id) {
         <li>
           <div class="grow">
-            <span class="cond">{{ t.contains }} <q>{{ r.pattern }}</q> → {{ r.categoryName }}</span>
-            <span class="incl">{{ t.reviewRows(r.learnedRows) }}</span>
+            <span class="cond">{{ r.matchType === 'equals' ? t.equals : t.contains }} <q>{{ r.pattern }}</q> → {{ r.categoryName }}</span>
+            <span class="incl">{{ t.reviewRows(r.affectedRows) }}</span>
           </div>
           <button type="button" class="btn btn-secondary btn-sm" [disabled]="busy()" (click)="keep(r)">{{ t.keepRule }}</button>
           <button type="button" class="btn btn-secondary btn-sm btn-danger" [disabled]="busy()" (click)="askDelete(r)">{{ t.delete }}</button>
@@ -298,7 +298,7 @@
 @if (deleting(); as d) {
   <app-modal labelledBy="rdel-t" (dismiss)="closeDelete()">
     <h2 class="title-sm" id="rdel-t">{{ t.deleteTitle(d.pattern, d.categoryName) }}</h2>
-    <p class="panel-note">{{ d.needsReview ? t.deleteReviewBody(d.learnedRows) : t.deleteBody(d.hits) }}</p>
+    <p class="panel-note">{{ d.needsReview ? t.deleteReviewBody(d.affectedRows) : t.deleteBody(d.hits) }}</p>
     <div class="dialog-actions">
       <button type="button" class="btn btn-secondary" (click)="closeDelete()">{{ c.cancel }}</button>
       <button type="button" class="btn btn-secondary btn-danger" [disabled]="busy()" (click)="confirmDelete()">

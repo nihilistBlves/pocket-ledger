@@ -335,7 +335,7 @@ fn import_batches_gain_undone_at_in_migration_4() {
 }
 
 #[test]
-fn upgrade_from_version_4_keeps_data_and_flags_unsafe_learned_rules() {
+fn upgrade_from_version_4_keeps_data_and_flags_unsafe_rules() {
     let dir = TempDir::new().unwrap();
     let path = dir.path().join("ledger.db");
     let key = test_key();
@@ -355,6 +355,10 @@ fn upgrade_from_version_4_keeps_data_and_flags_unsafe_learned_rules() {
                SELECT 3, 'CAFETERIA LUNA', id, 'learned' FROM categories WHERE key = 'food.cafes';
              INSERT INTO rules (id, pattern, category_id, origin)
                SELECT 4, 'AHORRO', id, 'manual' FROM categories WHERE key = 'transfer.internal';
+             INSERT INTO rules (id, pattern, category_id, origin)
+               SELECT 5, 'VARIOS', id, 'manual' FROM categories WHERE key = 'uncategorized';
+             INSERT INTO rules (id, pattern, category_id, origin)
+               SELECT 6, 'SUPERMERCADOS NORTE', id, 'manual' FROM categories WHERE key = 'food.groceries';
              INSERT INTO transactions (id, account_id, status, booking_date, amount_cents,
                                        description, fingerprint, source, notes)
                VALUES (1, 1, 'booked', '2026-03-01', -5000, 'BIZUM DE ANA DEMO', 'a', 'bank', 'nota');
@@ -367,11 +371,11 @@ fn upgrade_from_version_4_keeps_data_and_flags_unsafe_learned_rules() {
 
     let conn = open(&path, &key).unwrap();
     assert_eq!(user_version(&conn), 5);
-    assert_eq!(count(&conn, "SELECT count(*) FROM rules"), 4);
+    assert_eq!(count(&conn, "SELECT count(*) FROM rules"), 6);
     assert_eq!(
         count(&conn, "SELECT sum(id) FROM rules WHERE needs_review = 1"),
-        3,
-        "only the learned transfer/system rules (ids 1 and 2)"
+        1 + 2 + 4 + 5,
+        "every transfer/system rule, learned or manual, and no other"
     );
     assert_eq!(
         count(&conn, "SELECT count(*) FROM transactions WHERE notes = 'nota' AND stale_at IS NULL"),

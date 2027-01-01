@@ -180,7 +180,7 @@ export interface RuleRow extends RuleInput {
   lastHitAt: string | null;
   createdAt: string;
   needsReview: boolean;
-  learnedRows: number;
+  affectedRows: number;
 }
 
 export interface SaveRuleResult {

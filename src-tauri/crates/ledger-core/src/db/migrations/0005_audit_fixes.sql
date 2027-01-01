@@ -1,13 +1,12 @@
 -- 0005_audit_fixes: fixes from the 2027-01 logic audit (docs/decisions/phase-a.md).
 
--- Learned rules that point to a transfer or system category silently hid later
--- payments from the totals. They are kept, but do not apply until the owner
--- decides what to do with them.
+-- Rules that point to a transfer or system category (learned, or created from
+-- Movimientos) silently hid later payments from the totals. They are kept, but
+-- do not apply until the owner decides what to do with them.
 ALTER TABLE rules ADD COLUMN needs_review INTEGER NOT NULL DEFAULT 0
     CHECK (needs_review IN (0, 1));
 UPDATE rules SET needs_review = 1
- WHERE origin = 'learned'
-   AND category_id IN (SELECT id FROM categories
+ WHERE category_id IN (SELECT id FROM categories
                         WHERE kind NOT IN ('income', 'expense') OR is_system = 1);
 
 -- A pending row that the bank no longer reports but that holds the owner's edits:

@@ -56,10 +56,10 @@ pub struct RuleRow {
     pub hits: i64,
     pub last_hit_at: Option<String>,
     pub created_at: String,
-    /// A learned rule to a transfer or system category: suspended until the owner decides.
+    /// A rule to a transfer or system category: suspended until the owner decides.
     pub needs_review: bool,
-    /// Movements that currently hold the category because of this learned rule.
-    pub learned_rows: i64,
+    /// Movements that currently hold the category because of this rule.
+    pub affected_rows: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -155,7 +155,7 @@ pub fn list_rules(conn: &Connection) -> Result<Vec<RuleRow>> {
                 r.priority, r.origin, a.name, c.name, pc.name, r.hits, r.last_hit_at, r.created_at,
                 r.needs_review,
                 (SELECT count(*) FROM transactions t
-                  WHERE t.rule_id = r.id AND t.category_source = 'learned')
+                  WHERE t.rule_id = r.id AND t.category_source IN ('rule', 'learned'))
          FROM rules r
          LEFT JOIN accounts a ON a.id = r.account_id
          JOIN categories c ON c.id = r.category_id
@@ -182,7 +182,7 @@ pub fn list_rules(conn: &Connection) -> Result<Vec<RuleRow>> {
                 last_hit_at: r.get(13)?,
                 created_at: r.get(14)?,
                 needs_review: r.get(15)?,
-                learned_rows: r.get(16)?,
+                affected_rows: r.get(16)?,
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -388,12 +388,12 @@ pub fn save_rule(
 }
 
 /// When the rule is waiting for review, takes its category back from the rows it
-/// learned-categorized and returns them.
+/// categorized (never from rows set by hand) and returns them.
 fn release_if_suspended(conn: &Connection, id: i64) -> Result<Vec<i64>> {
     let ids: Vec<i64> = conn
         .prepare(
             "SELECT t.id FROM transactions t JOIN rules r ON r.id = t.rule_id
-             WHERE r.id = ?1 AND r.needs_review = 1 AND t.category_source = 'learned'",
+             WHERE r.id = ?1 AND r.needs_review = 1 AND t.category_source IN ('rule', 'learned')",
         )?
         .query_map([id], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
@@ -420,7 +420,7 @@ pub fn delete_rule(conn: &Connection, id: i64) -> Result<()> {
     Ok(())
 }
 
-/// The owner confirms a suspended learned rule: it applies again, also to the
+/// The owner confirms a suspended rule: it applies again, also to the
 /// uncategorized rows received meanwhile.
 pub fn keep_rule(conn: &Connection, id: i64) -> Result<ApplyResult> {
     let dbtx = conn.unchecked_transaction()?;

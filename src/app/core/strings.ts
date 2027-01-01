@@ -342,7 +342,7 @@ export const STRINGS = {
     deletedRule: 'Regla eliminada.',
     reviewTitle: 'Reglas por revisar',
     reviewNote:
-      'Se aprendieron hacia una categoría que saca movimientos de tus totales. Están en pausa hasta que decidas.',
+      'Apuntan a transferencias internas o a «Sin categoría». Están en pausa hasta que decidas; los movimientos que ya categorizaron no cambian hasta entonces.',
     reviewRows: (n: number) => (n === 1 ? '1 movimiento afectado' : `${n} movimientos afectados`),
     keepRule: 'Conservar',
     keptRule: 'Regla conservada: vuelve a aplicarse.',
