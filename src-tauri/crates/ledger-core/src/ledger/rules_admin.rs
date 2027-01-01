@@ -12,7 +12,9 @@ use serde::{Deserialize, Serialize};
 use super::period::{iso, parse_date};
 use super::{LedgerError, Result, EFFECTIVE_DATE};
 use crate::normalize::normalize_text;
-use crate::rules::{categorize, is_rule_target, load_rules, rule_matches, StoredRule, TxView};
+use crate::rules::{
+    categorize, is_rule_target, load_rules, merchant_of, rule_matches, StoredRule, TxView,
+};
 
 pub const MAX_PATTERN_CHARS: usize = 100;
 /// Length of the window (in days, `today` included) used to test and apply a rule.
@@ -252,6 +254,7 @@ fn view_of(row: &WindowRow) -> TxView {
         category_source: row.source.clone(),
         counterparty: normalize_text(row.counterparty.as_deref().unwrap_or("")),
         description: normalize_text(&row.description),
+        merchant: merchant_of(&row.description, row.counterparty.as_deref()),
     }
 }
 

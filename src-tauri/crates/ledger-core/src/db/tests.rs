@@ -413,7 +413,7 @@ fn upgrade_from_version_5_adds_the_ai_tables_with_ai_off() {
     }
 
     let conn = open(&path, &key).unwrap();
-    assert_eq!(user_version(&conn), 7);
+    assert_eq!(user_version(&conn), latest_schema_version());
     assert_eq!(count(&conn, "SELECT count(*) FROM transactions"), 1);
     assert_eq!(count(&conn, "SELECT count(*) FROM ai_usage"), 0);
     assert_eq!(
@@ -440,9 +440,56 @@ fn upgrade_from_version_6_adds_empty_label_tables() {
     }
 
     let conn = open(&path, &key).unwrap();
-    assert_eq!(user_version(&conn), 7);
+    assert_eq!(user_version(&conn), latest_schema_version());
     for table in ["ai_aliases", "ai_labels", "ai_rules"] {
         assert_eq!(count(&conn, &format!("SELECT count(*) FROM {table}")), 0);
     }
     assert_eq!(count(&conn, "SELECT stop_microusd FROM ai_settings"), 11_000_000);
+}
+
+#[test]
+fn upgrade_from_version_7_keeps_only_the_shop_in_card_rules() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("ledger.db");
+    let key = test_key();
+    {
+        let mut conn = Connection::open(&path).unwrap();
+        apply_key(&conn, &key).unwrap();
+        migrations().to_version(&mut conn, 7).unwrap();
+        conn.execute_batch(
+            "INSERT INTO rules (id, pattern, field, direction, category_id, origin)
+             SELECT v.column1, v.column2, v.column3, 'out',
+                    (SELECT id FROM categories WHERE key = 'food.groceries'), v.column4
+               FROM (VALUES
+                 (1, 'APPLE PAY COMPRA EN TREBOLINA CON LA TARJETA EL', 'description', 'learned'),
+                 (2, 'TREBOLINA CON LA TARJETA EL', 'description', 'learned'),
+                 (3, 'CALABACINA CON LA TARJETA EL', 'description', 'learned'),
+                 (4, 'CALABACINA', 'description', 'learned'),
+                 (5, 'CAFETERIA LUNA', 'description', 'learned'),
+                 (6, 'APPLE PAY COMPRA EN XYLOFANTE CON LA TARJETA EL', 'any', 'manual')) v;",
+        )
+        .unwrap();
+    }
+
+    let conn = open(&path, &key).unwrap();
+    let patterns: Vec<String> = conn
+        .prepare("SELECT pattern FROM rules ORDER BY id")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .collect::<rusqlite::Result<_>>()
+        .unwrap();
+    assert_eq!(
+        patterns,
+        [
+            // The newer rule about the same shop took the pattern.
+            "APPLE PAY COMPRA EN TREBOLINA CON LA TARJETA EL",
+            "TREBOLINA",
+            // There was already a good rule.
+            "CALABACINA CON LA TARJETA EL",
+            "CALABACINA",
+            "CAFETERIA LUNA",
+            "XYLOFANTE",
+        ]
+    );
 }

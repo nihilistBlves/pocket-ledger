@@ -88,7 +88,7 @@ pub fn migrations() -> Migrations<'static> {
     Migrations::new(MIGRATION_SQL.iter().map(|sql| M::up(sql)).collect())
 }
 
-const MIGRATION_SQL: [&str; 7] = [
+const MIGRATION_SQL: [&str; 8] = [
     include_str!("migrations/0001_initial.sql"),
     include_str!("migrations/0002_seed_categories.sql"),
     include_str!("migrations/0003_bank_sync.sql"),
@@ -96,6 +96,7 @@ const MIGRATION_SQL: [&str; 7] = [
     include_str!("migrations/0005_audit_fixes.sql"),
     include_str!("migrations/0006_ai.sql"),
     include_str!("migrations/0007_ai_labels.sql"),
+    include_str!("migrations/0008_card_rule_patterns.sql"),
 ];
 
 /// Schema version (`user_version`) a fully migrated database has in this build.

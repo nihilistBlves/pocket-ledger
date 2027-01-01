@@ -280,7 +280,7 @@ impl Redactor {
         let counterparty = movement
             .counterparty
             .filter(|c| !normalize_text(c).is_empty());
-        if !transfer && is_card_purchase(movement, counterparty) {
+        if !transfer && is_card_purchase(movement.description) {
             return self.shop(movement.description, counterparty);
         }
         let source = match counterparty {
@@ -586,9 +586,19 @@ fn transfer_kind(movement: &MovementText<'_>) -> (bool, bool) {
     (transfer, bizum)
 }
 
+/// The normalized description without the wallet some banks put before the operation
+/// ("Apple pay: COMPRA EN ...").
+fn operation_text(description: &str) -> String {
+    let text = normalize_text(description);
+    match text.strip_prefix("APPLE PAY ") {
+        Some(rest) => rest.to_owned(),
+        None => text,
+    }
+}
+
 /// Whether the description starts with one of the operation words, as whole words.
 fn starts_with_any(description: &str, prefixes: &[&str]) -> bool {
-    let text = format!("{} ", normalize_text(description));
+    let text = format!("{} ", operation_text(description));
     prefixes.iter().any(|p| {
         text.strip_prefix(p)
             .is_some_and(|rest| rest.starts_with(' '))
@@ -641,12 +651,10 @@ fn hash(text: &str) -> String {
 /// Whether a movement is a card payment for the rule of the unrecognised shop.
 ///
 /// "COMPRA" can also start the concept of a transfer, which some banks give as the only
-/// description. The shape is certain with a card number next to the operation or behind
-/// "CON LA TARJETA". Otherwise it has to be money going out, in capitals, without words
-/// people use in concepts and, if there is a counterparty, with the same text in both.
-fn is_card_purchase(movement: &MovementText<'_>, counterparty: Option<&str>) -> bool {
-    let description = movement.description;
-    let text = normalize_text(description);
+/// description, so the card number has to be there: next to the operation or behind
+/// "CON LA TARJETA".
+fn is_card_purchase(description: &str) -> bool {
+    let text = operation_text(description);
     if !starts_with_any(description, &CARD_PREFIXES) && !starts_with_any(description, &CARD_CHARGES)
     {
         return false;
@@ -670,27 +678,7 @@ fn is_card_purchase(movement: &MovementText<'_>, counterparty: Option<&str>) -> 
     let behind = text
         .split_once(" CON LA TARJETA ")
         .and_then(|(_, rest)| rest.split(' ').next());
-    if card_number || behind.is_some_and(is_card_number) {
-        return true;
-    }
-    if movement.amount_cents > 0 {
-        return false;
-    }
-    let shouted = description
-        .split_whitespace()
-        .filter(|w| {
-            counterparty.is_some()
-                || normalize_text(w)
-                    .split(' ')
-                    .any(|part| !OPERATION_WORDS.contains(&part))
-        })
-        .all(|w| !w.chars().any(char::is_lowercase));
-    let rest = merchant_key(description, None).unwrap_or_default();
-    let same_as_counterparty = match counterparty.map(normalize_text) {
-        Some(c) if !rest.is_empty() => c.split(' ').next() == rest.split(' ').next(),
-        _ => true,
-    };
-    shouted && same_as_counterparty && !rest.split(' ').any(is_typed_word)
+    card_number || behind.is_some_and(is_card_number)
 }
 
 /// Drops "CON LA TARJETA ... EL ..." from the end.
@@ -1229,19 +1217,31 @@ mod tests {
     fn a_card_payment_is_taken_for_a_shop() {
         for (description, counterparty, expected) in [
             ("COMPRA TARJ. 1234 LA TAGLIATELLA", None, "LA TAGLIATELLA"),
-            ("COMPRA LA TAGLIATELLA", None, "LA TAGLIATELLA"),
-            ("COMPRA BURGER KING 0045", None, "BURGER KING"),
             ("COMPRA XXXX1234 OPENAI", None, "OPENAI"),
             ("COMPRA TARJ. 1234", Some("OpenAI"), "OPENAI"),
-            ("COMPRA", Some("Trebolina Norte"), "TREBOLINA NORTE"),
             ("CARGO TARJETA 5555 TREBOLINA", None, "TREBOLINA"),
             (
                 "COMPRA EN TREBOLINA NORTE, CON LA TARJETA : 5489XXXXXXXX1234 EL 2027-01-02",
                 None,
                 "TREBOLINA NORTE",
             ),
-            ("COMPRA UBER EATS", None, "UBER EATS"),
-            ("COMPRA LEROY MERLIN GETAFE", None, "LEROY MERLIN"),
+            (
+                "Apple pay: COMPRA EN TREBOLINA 28 2, CON LA TARJETA : XXXXXXXXXXXX1234 EL 2027-01-02",
+                None,
+                "TREBOLINA",
+            ),
+            (
+                "COMPRA EN TREBOLINA *HQZ4XJEDB7, CON LA TARJETA : XXXXXXXXXXXX1234 EL 2027-01-02",
+                None,
+                "TREBOLINA",
+            ),
+            (
+                "Apple pay: COMPRA EN BAR PACO, CON LA TARJETA : XXXXXXXXXXXX1234 EL 2027-01-02",
+                None,
+                "BAR PERSONA_1",
+            ),
+            ("COMPRA TARJ. 1234 UBER EATS", None, "UBER EATS"),
+            ("COMPRA TARJ. 1234 LEROY MERLIN GETAFE", None, "LEROY MERLIN"),
             ("COMPRA CAFETERIA LUNA", None, "CAFETERIA LUNA"),
         ] {
             assert_eq!(
@@ -1291,6 +1291,11 @@ mod tests {
         for (description, counterparty) in [
             ("COMPRA REGALO PARA XYLOFANTE", None),
             ("Compra bici Xylofante", None),
+            // Without a card number it may be a concept, also in capitals.
+            ("COMPRA BICI XYLOFANTE", None),
+            ("COMPRA LA TAGLIATELLA", None),
+            ("COMPRA", Some("Trebolina Norte")),
+            ("Apple pay: COMPRA EN TREBOLINA", None),
             ("compra 2 entradas Xylofante", None),
             ("COMPRA ENTRADAS XYLOFANTE", None),
             ("compra 2026 Xylofante", None),

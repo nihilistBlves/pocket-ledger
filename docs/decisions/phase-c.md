@@ -10,8 +10,8 @@ Built on 2027-01-01 against fake replies: **no request has reached Anthropic**, 
 
 **Card payments.** An unrecognised name is taken for a shop and sent, after removing the names of people. Everything else (Bizum, transfers, money coming in, direct debits) is as strict as in phase B.
 
-- A movement is a card payment when a card number follows the operation ("COMPRA TARJ. 1234 …") or "CON LA TARJETA". Without one, it has to be money going out that starts like a purchase, all in capitals, with no word people use in concepts ("REGALO", "PARA", "ENTRADAS"…). If there is a counterparty, its first word has to match the text, because the concept of a transfer can also say "COMPRA BICI".
-- This drops some real purchases on purpose: a bank that writes them in lower case without a card number gets `PERSONA_n`, and they are left out of the suggestions.
+- A movement is a card payment only when the card number is there: next to the operation ("COMPRA TARJ. 1234 …") or behind "CON LA TARJETA". The owner's bank always writes it (checked on 2027-01-01 with a screenshot of their movements). A wallet in front ("Apple pay: COMPRA EN …") is skipped.
+- Without the number, "COMPRA BICI …" may be a concept somebody typed, also in capitals, so the strict rule applies. Banks that leave the number out get `PERSONA_n` for unknown shops, and those are left out of the suggestions.
 - When a name of a person is found in a card payment, only known shop words stay next to it: "BAR PACO" goes out as "BAR PERSONA_1", "PELUQUERIA MERITXELL XYLOFANTE" as "PELUQUERIA PERSONA_1".
 - After a payment intermediary (PAYPAL, SUMUP…) an unknown name stays a person: individuals charge through them.
 
@@ -27,6 +27,15 @@ Built on 2027-01-01 against fake replies: **no request has reached Anthropic**, 
 **Consent.** The text now mentions unrecognised shop names and corrections sent as examples, and no longer promises that no name is ever sent. `CONSENT_VERSION` is 2: whoever had accepted version 1 has to accept again.
 
 No expectation of the phase B leak tests was changed.
+
+## Merchant key of card payments
+
+Found with the texts of a real bank ("Apple pay: COMPRA EN SHOP, CON LA TARJETA : XXXX1234 EL 2027-01-02"), and not only an AI problem:
+
+- The key kept "APPLE PAY COMPRA EN" and "CON LA TARJETA EL". With the card number taken out, that text was in no movement, so **a rule learned from a card payment never matched another one**. The key is now only the shop, without order codes that change every time.
+- A rule also matches when its pattern is the merchant key of the movement, because numbers in the middle of a name are left out of the key.
+- Migration `0008` cuts the patterns already stored. If two become the same, the owner's wins, then the newest; the other stays and never matches, as before. Old movements are not categorized again until the rules are run.
+- Bizum and transfer keys still include the concept: one person can be paid for different things.
 
 ## What is asked
 

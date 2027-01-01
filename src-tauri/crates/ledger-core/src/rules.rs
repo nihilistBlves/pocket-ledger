@@ -159,6 +159,8 @@ pub(crate) struct TxView {
     pub(crate) category_source: String,
     pub(crate) counterparty: String,
     pub(crate) description: String,
+    /// What [`merchant_of`] says about it.
+    pub(crate) merchant: Option<(String, RuleField)>,
 }
 
 /// Whether a rule may point to this category: income and expense only, never the
@@ -206,12 +208,15 @@ pub(crate) fn load_view(conn: &Connection, id: i64) -> Result<Option<TxView>> {
          FROM transactions WHERE id = ?1",
         [id],
         |r| {
+            let counterparty: Option<String> = r.get(3)?;
+            let description: String = r.get(4)?;
             Ok(TxView {
                 account_id: r.get(0)?,
                 amount_cents: r.get(1)?,
                 category_source: r.get(2)?,
-                counterparty: normalize_text(&r.get::<_, Option<String>>(3)?.unwrap_or_default()),
-                description: normalize_text(&r.get::<_, String>(4)?),
+                merchant: merchant_of(&description, counterparty.as_deref()),
+                counterparty: normalize_text(&counterparty.unwrap_or_default()),
+                description: normalize_text(&description),
             })
         },
     )
@@ -241,6 +246,16 @@ pub(crate) fn rule_matches(rule: &StoredRule, tx: &TxView) -> bool {
     };
     if !direction_ok {
         return false;
+    }
+    // A merchant key leaves out the numbers in the middle of the text, so a rule made
+    // from one may not be a literal part of it.
+    if let Some((key, field)) = &tx.merchant {
+        if rule.match_type == "contains"
+            && *key == rule.pattern
+            && (rule.field == "any" || rule.field == field.as_str())
+        {
+            return true;
+        }
     }
     match rule.field.as_str() {
         "counterparty" => text_matches(rule, &tx.counterparty),
@@ -467,6 +482,35 @@ mod tests {
             id,
         )
         .unwrap()
+    }
+
+    /// The shape of a real bank: wallet, shop, masked card and date in one text, with
+    /// no counterparty. Everything here is invented.
+    #[test]
+    fn a_correction_reaches_the_next_card_payments_of_the_same_shop() {
+        let f = fixture();
+        let groceries = category_id(&f.conn, "food.groceries");
+        let card = |wallet: &str, shop: &str, day: u32| {
+            raw_booked(
+                &f.conn,
+                f.own_a,
+                "2027-01-10",
+                -500,
+                &format!("{wallet}COMPRA EN {shop}, CON LA TARJETA : XXXXXXXXXXXX1234 EL 2027-01-{day:02}"),
+            )
+        };
+        let first = card("Apple pay: ", "TIENDA 24 LUNA", 2);
+        let before = card("", "TIENDA 24 LUNA", 3);
+        assert_eq!(
+            learn_from_correction(&f.conn, first, groceries).unwrap().recategorized,
+            1
+        );
+        let later = card("Apple pay: ", "TIENDA 31 LUNA", 9);
+        let other = card("Apple pay: ", "TIENDA SOL", 9);
+        categorize(&f.conn, &[later, other]).unwrap();
+        for (id, expected) in [(before, Some(groceries)), (later, Some(groceries)), (other, None)] {
+            assert_eq!(cat_of(&f, id), expected);
+        }
     }
 
     #[test]
