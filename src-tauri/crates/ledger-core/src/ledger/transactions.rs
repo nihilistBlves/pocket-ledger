@@ -87,7 +87,8 @@ pub(crate) const ROW_SELECT: &str = "SELECT t.id, t.account_id, a.name, t.status
      t.booking_date, t.value_date, t.amount_cents, t.currency, t.description, \
      t.counterparty, t.remittance, t.category_id, c.name, c.key, pc.id, pc.name, \
      t.category_source, COALESCE(c.kind = 'transfer', 0), t.transfer_peer_id, pa.name, t.notes, \
-     t.stale_at IS NOT NULL \
+     t.stale_at IS NOT NULL, \
+     t.category_source = 'learned' AND COALESCE(t.rule_id IN (SELECT rule_id FROM ai_rules), 0) \
      FROM transactions t \
      JOIN accounts a ON a.id = t.account_id \
      LEFT JOIN categories c ON c.id = t.category_id \
@@ -120,6 +121,7 @@ fn map_row(r: &Row<'_>) -> rusqlite::Result<TxRow> {
         transfer_peer_account_name: r.get(20)?,
         notes: r.get(21)?,
         stale: r.get(22)?,
+        ai_label: r.get(23)?,
         tags: Vec::new(),
     })
 }

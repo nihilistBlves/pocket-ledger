@@ -6,8 +6,11 @@ use super::redact::{CategoryTotal, MovementText, Redactor};
 use super::{AiError, Feature};
 
 /// `(description, counterparty, signed cents)`. All invented.
-const MOVEMENTS: [(&str, Option<&str>, i64); 5] = [
+const MOVEMENTS: [(&str, Option<&str>, i64); 7] = [
     ("COMPRA TARJ. 1234 CAFETERIA LUNA", None, -345),
+    // A card payment in a shop the app does not recognise, and one with a name in it.
+    ("COMPRA TARJ. 1234 TREBOLINA NORTE", None, -2_790),
+    ("COMPRA TARJ. 1234 BAR PACO", None, -1_250),
     ("ADEUDO RECIBO", Some("Aguas Ficticias, S.A."), -4_782),
     ("BIZUM DE Ana Demo cena del sábado", Some("Ana Demo"), 2_350),
     (
@@ -17,6 +20,9 @@ const MOVEMENTS: [(&str, Option<&str>, i64); 5] = [
     ),
     ("COMPRA FERRETERIA GARCIA ****9876", None, -1_899),
 ];
+
+/// A correction of the owner, sent as an example.
+const CORRECTED: (&str, i64, i64) = ("COMPRA TARJ. 1234 PAPELERIA DEL PUENTE", -899, 4);
 
 const CATEGORIES: [(i64, &str); 4] = [
     (1, "Supermercado"),
@@ -48,7 +54,15 @@ pub fn samples() -> Result<Vec<Preview>, AiError> {
             amount_cents,
         })
         .collect();
-    let batch = Redactor::new(&movements).label_batch(&movements, &CATEGORIES);
+    let mut redactor = Redactor::new(&movements);
+    let mut batch = redactor.label_batch(&movements, &CATEGORIES);
+    let (description, amount_cents, category) = CORRECTED;
+    let corrected = MovementText {
+        description,
+        counterparty: None,
+        amount_cents,
+    };
+    redactor.add_examples(&mut batch, &[(corrected, category)]);
 
     let totals = [
         CategoryTotal {
@@ -79,6 +93,7 @@ pub fn samples() -> Result<Vec<Preview>, AiError> {
                     let who = counterparty.map(|c| format!(" · {c}")).unwrap_or_default();
                     format!("{description}{who} · {}", euros(*cents))
                 })
+                .chain([format!("{description} → Hogar (corregida por ti)")])
                 .collect(),
             request: Request::labels(&batch)?,
         },

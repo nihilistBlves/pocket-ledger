@@ -4,6 +4,7 @@
 
 use chrono::{SecondsFormat, Utc};
 use ledger_core::ai::client::SdkAssistant;
+use ledger_core::ai::labels::{self, Decision, Evaluation, Outcome, Overview, Undone};
 use ledger_core::ai::run::{self, Options};
 use ledger_core::ai::settings::{self, CONSENT_VERSION};
 use ledger_core::ai::{budget, key, preview, pricing, AiError, Feature};
@@ -49,6 +50,14 @@ pub struct AiPreview {
     pub original: Vec<String>,
     /// The request body, exactly as it would be sent.
     pub request: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct AiSuggestResult {
+    #[serde(flatten)]
+    pub outcome: Outcome,
+    /// Why it stopped half way, as shown to the owner.
+    pub stopped: Option<String>,
 }
 
 fn now() -> String {
@@ -163,7 +172,111 @@ pub fn previews() -> Result<Vec<AiPreview>, CommandError> {
         .map_err(Into::into)
 }
 
+pub fn labels_overview(state: &AppState, now: &str) -> Result<Overview, CommandError> {
+    state.require_ready()?;
+    let conn = state
+        .db
+        .lock()
+        .map_err(|_| CommandError::new(ErrorCode::Internal))?;
+    Ok(labels::overview(&conn, state.store.as_ref(), now)?)
+}
+
+pub fn decide_label(
+    state: &AppState,
+    id: i64,
+    action: &str,
+    category_id: Option<i64>,
+) -> Result<usize, CommandError> {
+    state.require_ready()?;
+    let decision = match (action, category_id) {
+        ("accept", None) => Decision::Accept,
+        ("change", Some(category)) => Decision::Change(category),
+        ("reject", None) => Decision::Reject,
+        _ => return Err(ErrorCode::InvalidInput.into()),
+    };
+    let conn = state
+        .db
+        .lock()
+        .map_err(|_| CommandError::new(ErrorCode::Internal))?;
+    Ok(labels::decide(&conn, id, decision)?)
+}
+
+pub fn undo_labels(state: &AppState) -> Result<Undone, CommandError> {
+    state.require_ready()?;
+    let conn = state
+        .db
+        .lock()
+        .map_err(|_| CommandError::new(ErrorCode::Internal))?;
+    let undone = labels::undo(&conn)?;
+    log::info!(
+        "AI labels undone: {} rules, {} movements",
+        undone.rules,
+        undone.movements
+    );
+    Ok(undone)
+}
+
 // ------------------------------------------------------------- commands
+
+#[tauri::command]
+pub fn ai_labels_overview(state: State<'_, AppState>) -> Result<Overview, CommandError> {
+    labels_overview(&state, &now())
+}
+
+/// Sends the merchants without a category. `max_merchants` is the number the owner saw.
+#[tauri::command]
+pub async fn ai_labels_suggest(
+    state: State<'_, AppState>,
+    max_merchants: usize,
+) -> Result<AiSuggestResult, CommandError> {
+    let guard = state.try_ai()?;
+    let outcome = labels::suggest(
+        &state.db,
+        state.store.as_ref(),
+        SdkAssistant::new,
+        &Options::at(now()),
+        max_merchants,
+    )
+    .await?;
+    drop(guard);
+    Ok(AiSuggestResult {
+        stopped: outcome
+            .stopped
+            .map(|e| CommandError::from(e).message.to_string()),
+        outcome,
+    })
+}
+
+#[tauri::command]
+pub fn ai_label_decide(
+    state: State<'_, AppState>,
+    id: i64,
+    action: String,
+    category_id: Option<i64>,
+) -> Result<usize, CommandError> {
+    decide_label(&state, id, &action, category_id)
+}
+
+#[tauri::command]
+pub fn ai_labels_undo(state: State<'_, AppState>) -> Result<Undone, CommandError> {
+    undo_labels(&state)
+}
+
+/// Measures the labels against the categories the owner set by hand. Only counts come
+/// back, and nothing is written but the spending.
+#[tauri::command]
+pub async fn ai_labels_evaluate(state: State<'_, AppState>) -> Result<Evaluation, CommandError> {
+    let guard = state.try_ai()?;
+    let evaluation = labels::evaluate(
+        &state.db,
+        state.store.as_ref(),
+        SdkAssistant::new,
+        &Options::at(now()),
+    )
+    .await?;
+    drop(guard);
+    Ok(evaluation)
+}
 
 #[tauri::command]
 pub fn ai_status(state: State<'_, AppState>) -> Result<AiStatus, CommandError> {
@@ -205,7 +318,7 @@ pub fn ai_delete_key(state: State<'_, AppState>) -> Result<AiStatus, CommandErro
     delete_key(&state, &now())
 }
 
-/// "Comprobar": the only command of this phase that reaches Anthropic.
+/// "Comprobar": one tiny request without data of the owner.
 #[tauri::command]
 pub async fn ai_check_key(state: State<'_, AppState>) -> Result<AiStatus, CommandError> {
     let guard = state.try_ai()?;
@@ -235,13 +348,16 @@ mod tests {
     }
 
     #[test]
-    fn starts_off_with_no_key_and_no_feature_available() {
+    fn starts_off_with_no_key_and_only_categorization_available() {
         let status = status(&state(), NOW).unwrap();
         assert!(!status.enabled && !status.key_configured);
         assert_eq!(status.month, "2027-01");
         assert_eq!((status.notice_microusd, status.stop_microusd), (10_000_000, 12_000_000));
         assert_eq!(status.features.len(), 7);
-        assert!(status.features.iter().all(|f| !f.available && !f.enabled));
+        assert!(status
+            .features
+            .iter()
+            .all(|f| f.available == (f.id == "categorization") && !f.enabled));
     }
 
     #[test]
@@ -276,6 +392,33 @@ mod tests {
         let _guard = state.try_ai().unwrap();
         assert_eq!(state.try_ai().unwrap_err().code, "ai_busy");
         assert!(state.try_busy().is_ok());
+    }
+
+    #[test]
+    fn suggested_categories_are_off_until_switched_on() {
+        let state = state();
+        let overview = labels_overview(&state, NOW).unwrap();
+        assert_eq!((overview.state, overview.merchants), ("off", 0));
+        set_enabled(&state, true, CONSENT_VERSION, NOW).unwrap();
+        assert_eq!(labels_overview(&state, NOW).unwrap().state, "feature_off");
+        set_feature(&state, "categorization", true, NOW).unwrap();
+        assert_eq!(labels_overview(&state, NOW).unwrap().state, "no_key");
+        save_key(&state, KEY, NOW).unwrap();
+        assert_eq!(labels_overview(&state, NOW).unwrap().state, "ready");
+    }
+
+    #[test]
+    fn a_decision_needs_a_known_action_and_an_open_suggestion() {
+        let state = state();
+        for (action, category) in [("accept", Some(1)), ("change", None), ("other", None)] {
+            let error = decide_label(&state, 1, action, category).unwrap_err();
+            assert_eq!(error.code, "invalid_input");
+        }
+        assert_eq!(
+            decide_label(&state, 1, "accept", None).unwrap_err().code,
+            "not_found"
+        );
+        assert_eq!(undo_labels(&state).unwrap().rules, 0);
     }
 
     #[test]
