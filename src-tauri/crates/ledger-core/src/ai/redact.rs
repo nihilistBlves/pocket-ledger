@@ -4,19 +4,25 @@
 //! - A counterparty goes out by name only when there is evidence that it is a
 //!   business: a legal suffix, a business word or a known brand. Everything else is
 //!   a person and becomes a stable alias (`PERSONA_3`).
-//! - Bizum is always a person. A transfer is one unless the counterparty has a legal
-//!   suffix. Their free-text concept is never read into the request.
+//! - A brand with no other evidence goes out alone, without the words around it. A
+//!   brand that is also a first name counts only when it is the only word.
+//! - Bizum is always a person. A transfer, or money coming in other than by card,
+//!   is a business only with a legal suffix.
+//! - Without a counterparty, the description is read only when it has the shape of
+//!   a card purchase or a direct debit. Any other text may be a typed concept.
 //! - Every word with a digit is dropped (IBANs, cards, references), and text is cut
 //!   at reference markers.
-//! - Names of people seen in transfers, common Spanish first names and surnames are
-//!   replaced wherever they appear, including category names.
+//! - Inside a business name and in category names, what is recognised as a person
+//!   (a name seen in a transfer, or a common Spanish first name or surname) is
+//!   replaced, together with what follows it.
 //! - A single amount is rounded. Notes and tags are not even inputs of this module.
 //!
 //! Limits of the heuristic (also in `docs/decisions/phase-b.md`): it cannot know that
-//! a word is a name if it is in no list and in no transfer. A sole trader whose shop
-//! carries an unusual name next to a business word ("TALLERES ZUBELDIA") is sent as
-//! written. In the other direction, shops it does not recognise are sent as
-//! `PERSONA_n`, and brand or category names that contain a listed name are cut.
+//! a word is a name if it is in no list and in no transfer. An unusual name next to
+//! a business word ("TALLERES ZUBELDIA"), in a card purchase, a direct debit or a
+//! counterparty, is sent as written. In the other direction, shops it does not
+//! recognise are sent as `PERSONA_n`, and category names that contain a listed name
+//! are cut.
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -159,18 +165,24 @@ impl Redactor {
     /// The text that stands for the other side of `movement`.
     pub fn merchant(&mut self, movement: &MovementText<'_>) -> String {
         let (transfer, bizum) = transfer_kind(movement);
+        let card = starts_with_any(movement.description, &CARD_PREFIXES);
+        let debit = starts_with_any(movement.description, &DEBIT_PREFIXES);
+        let strict = transfer || (movement.amount_cents > 0 && !card);
         let counterparty = movement
             .counterparty
             .filter(|c| !normalize_text(c).is_empty());
         let source = match counterparty {
             Some(c) => c.to_owned(),
-            None => merchant_key(movement.description, None).unwrap_or_default(),
+            // Free text is never read as a merchant.
+            None if !transfer && (card || debit) => {
+                merchant_key(movement.description, None).unwrap_or_default()
+            }
+            None => String::new(),
         };
         let mut words = clean_words(&source);
         let business = !words.is_empty()
             && !bizum
-            && if transfer {
-                // The description of a transfer is free text: never used.
+            && if strict {
                 counterparty.is_some() && has_legal_suffix(&words)
             } else {
                 has_business_evidence(&words)
@@ -182,7 +194,12 @@ impl Redactor {
             };
             return self.alias(&key);
         }
-        self.remove_people(&mut words);
+        if has_legal_suffix(&words) || words.iter().any(|w| is_business_word(w)) {
+            self.remove_people(&mut words);
+        } else {
+            // Only a brand vouches for this text: nothing else goes with it.
+            words.retain(|w| BRANDS.contains(&&**w));
+        }
         words.truncate(MAX_WORDS);
         words.join(" ")
     }
@@ -190,12 +207,9 @@ impl Redactor {
     /// Replaces people inside a business name: names learnt from transfers, and from
     /// the first listed first name or surname to the end.
     fn remove_people(&mut self, words: &mut Vec<String>) {
-        let brand = words.iter().any(|w| BRANDS.contains(&&**w));
-        if brand {
-            return;
-        }
         let from = words.iter().position(|w| {
-            is_person_word(w) || (!is_business_word(w) && self.people_words.contains(w))
+            !BRANDS.contains(&&**w)
+                && (is_person_word(w) || (!is_business_word(w) && self.people_words.contains(w)))
         });
         if let Some(from) = from {
             let name = words[from..].join(" ");
@@ -342,10 +356,21 @@ fn transfer_kind(movement: &MovementText<'_>) -> (bool, bool) {
     let text = normalize_text(movement.description);
     let bizum = text.split(' ').any(|w| w == "BIZUM");
     let transfer = bizum
-        || text
-            .split(' ')
-            .any(|w| matches!(w, "TRANSFERENCIA" | "TRANSF" | "TRASPASO"));
+        || text.split(' ').any(|w| {
+            matches!(w, "TRANSF" | "TRANS" | "TRF" | "TFR")
+                || w.starts_with("TRANSFER")
+                || w.starts_with("TRASPASO")
+        });
     (transfer, bizum)
+}
+
+/// Whether the description starts with one of the operation words, as whole words.
+fn starts_with_any(description: &str, prefixes: &[&str]) -> bool {
+    let text = format!("{} ", normalize_text(description));
+    prefixes.iter().any(|p| {
+        text.strip_prefix(p)
+            .is_some_and(|rest| rest.starts_with(' '))
+    })
 }
 
 fn has_legal_suffix(words: &[String]) -> bool {
@@ -361,9 +386,11 @@ fn has_legal_suffix(words: &[String]) -> bool {
 
 fn has_business_evidence(words: &[String]) -> bool {
     has_legal_suffix(words)
-        || words
-            .iter()
-            .any(|w| is_business_word(w) || BRANDS.contains(&&**w))
+        || words.iter().any(|w| {
+            is_business_word(w)
+                || (BRANDS.contains(&&**w)
+                    && (words.len() == 1 || !NAME_BRANDS.contains(&&**w)))
+        })
 }
 
 fn is_business_word(word: &str) -> bool {
@@ -373,6 +400,21 @@ fn is_business_word(word: &str) -> bool {
 fn is_person_word(word: &str) -> bool {
     FIRST_NAMES.contains(&word) || SURNAMES.contains(&word) || HONORIFICS.contains(&word)
 }
+
+/// Leading words of a card purchase and of a direct debit, from those that
+/// `normalize.rs` knows. A bare "PAGO" is left out: people type it.
+const CARD_PREFIXES: [&str; 6] = [
+    "COMPRA",
+    "PAGO MOVIL",
+    "PAGO CON TARJETA",
+    "PAGO EN",
+    "TARJETA",
+    "TARJ",
+];
+const DEBIT_PREFIXES: [&str; 3] = ["RECIBO", "ADEUDO", "CARGO"];
+
+/// Brands that are also first names.
+const NAME_BRANDS: [&str; 2] = ["ZARA", "IBERIA"];
 
 const STOPWORDS: [&str; 10] = [
     "DE", "DEL", "LA", "LAS", "LOS", "EL", "SAN", "SANTA", "VAN", "DA",
@@ -696,7 +738,7 @@ mod tests {
         for (description, counterparty, expected) in [
             ("COMPRA TARJ. 1234 CAFETERIA LUNA", None, "CAFETERIA LUNA"),
             ("Compra en MERCADONA 0045", None, "MERCADONA"),
-            ("COMPRA XXXX1234 NETFLIX COM", None, "NETFLIX COM"),
+            ("COMPRA XXXX1234 NETFLIX COM", None, "NETFLIX"),
             ("ADEUDO", Some("Aguas Demo, S.A."), "AGUAS DEMO S A"),
             (
                 "RECIBO",
@@ -761,6 +803,61 @@ mod tests {
         assert_eq!(
             redactor.label("Cosas de Itziar Zubeldia"),
             "Cosas de PERSONA_1"
+        );
+    }
+
+    #[test]
+    fn a_brand_does_not_let_the_words_around_it_through() {
+        for (description, expected) in [
+            ("COMPRA GLOVO ANA DEMO", "GLOVO"),
+            ("COMPRA UBER PEDRO GARCIA", "UBER"),
+            ("COMPRA AMAZON ITZIAR ZUBELDIA", "AMAZON"),
+            ("COMPRA ZARA", "ZARA"),
+            ("COMPRA ZARA LOPEZ", "PERSONA_1"),
+        ] {
+            assert_eq!(merchant(description, None), expected, "{description}");
+        }
+        let movements = [
+            movement("BIZUM", Some("Itziar Zubeldia")),
+            movement("COMPRA AMAZON ITZIAR ZUBELDIA", None),
+        ];
+        assert_eq!(Redactor::new(&movements).merchant(&movements[1]), "AMAZON");
+    }
+
+    #[test]
+    fn money_coming_in_needs_a_legal_suffix_unless_by_card() {
+        for (description, counterparty, expected) in [
+            ("INGRESO", "Zara Lopez Demo", "PERSONA_1"),
+            ("INGRESO", "Farmacia Demo", "PERSONA_1"),
+            ("INGRESO", "Alquileres Demo SL", "ALQUILERES DEMO SL"),
+            ("COMPRA DEVOLUCION", "Mercadona", "MERCADONA"),
+        ] {
+            let incoming = MovementText {
+                amount_cents: 1234,
+                ..movement(description, Some(counterparty))
+            };
+            assert_eq!(
+                Redactor::new(&[incoming]).merchant(&incoming),
+                expected,
+                "{counterparty}"
+            );
+        }
+    }
+
+    #[test]
+    fn typed_concepts_are_not_read_as_merchants() {
+        for description in [
+            "Cena restaurante con Zubeldia",
+            "TRF Farmacia regalo de Zubeldia",
+            "TRANSFERENCIAS Academia Zubeldia",
+            "COMPRA TRANSFER Academia Zubeldia",
+            "PAGO restaurante Zubeldia",
+        ] {
+            assert_eq!(merchant(description, None), "PERSONA_1", "{description}");
+        }
+        assert_eq!(
+            merchant("ADEUDO RECIBO FARMACIA LUNA", None),
+            "FARMACIA LUNA"
         );
     }
 

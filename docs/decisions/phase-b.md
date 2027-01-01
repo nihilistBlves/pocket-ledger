@@ -24,10 +24,12 @@ Built on 2027-01-01, steps B2 to B5 of the [connection plan](../plans/claude-api
 
 ## Redaction, and what it does not guarantee
 
-- Bizum counterparties are always people. A transfer counterparty is a business only with a legal suffix; its concept is never used.
+- Bizum counterparties are always people. A transfer, or money coming in other than by card, is a business only with a legal suffix.
 - Otherwise a merchant is a business only with a legal suffix, a business word or a known brand. Everything else becomes `PERSONA_n`.
+- A brand with no other evidence is sent alone ("AMAZON"), without the words around it. A brand that is also a first name (Zara, Iberia) counts only when it is the only word.
+- Without a counterparty, the description is read only when it starts like a card purchase or a direct debit. Any other text may be a typed concept.
 - Words with digits are dropped, and the text is cut at markers such as `CONCEPTO` or `REF`. Single amounts are rounded to steps; a category total made of one movement too.
-- Names are found with word lists and with the people seen in Bizum and transfers. **A person with an unusual name inside a business name can still be sent.** A word learned as a surname is also hidden inside business names.
+- Names are found with word lists and with the people seen in Bizum and transfers, not "wherever they appear". **An unusual name next to a business word, in a card purchase, a direct debit or a counterparty, can still be sent.** A word learned as a surname is also hidden inside business names.
 - Aliases are stable only within one redaction pass. Phase C has to build them from the whole ledger in a fixed order, or store them.
 
 ## Implementation notes
