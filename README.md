@@ -1,6 +1,6 @@
 # pocket-ledger
 
-Local-first, single-user personal finance desktop app. Read-only bank access via Enable Banking (PSD2). Data is stored only on the device; optional AI features, off by default and not released yet, will send redacted data to the Claude API ([ADR 0006](docs/adr/0006-ai-assistant-and-privacy.md)).
+Local-first, single-user personal finance desktop app. Read-only bank access via Enable Banking (PSD2). Data is stored only on the device; optional AI features, off by default and not released yet, send redacted data to the Claude API ([ADR 0006](docs/adr/0006-ai-assistant-and-privacy.md)).
 
 > **Public repository.** Never commit secrets, keys, tokens, IBANs or real banking data. Use fictitious data in tests and fixtures.
 

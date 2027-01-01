@@ -20,17 +20,17 @@ Built on 2027-01-01, steps B2 to B5 of the [connection plan](../plans/claude-api
 - An invalid key or no credit pauses AI. Saving a key or a successful check lifts the pause.
 - With AI off nothing is sent, including the key check.
 - Turning AI on records the consent version shown. If the consent text gains a data type, the version is raised and AI is off until accepted again.
-- No feature exists yet, so none can be switched on.
+- No feature existed in this phase. Phase C made "Categorías sugeridas" available.
 
 ## Redaction, and what it does not guarantee
 
 - Bizum counterparties are always people. A transfer, or money coming in other than by card, is a business only with a legal suffix.
-- Otherwise a merchant is a business only with a legal suffix, a business word or a known brand. Everything else becomes `PERSONA_n`.
+- Otherwise (since [phase C](phase-c.md), except in card payments) a merchant is a business only with a legal suffix, a business word or a known brand. Everything else becomes `PERSONA_n`.
 - A brand with no other evidence is sent alone ("AMAZON"), without the words around it. A brand that is also a first name (Zara, Iberia) counts only when it is the only word.
 - Without a counterparty, the description is read only when it starts like a card purchase or a direct debit. Any other text may be a typed concept.
 - Words with digits are dropped, and the text is cut at markers such as `CONCEPTO` or `REF`. Single amounts are rounded to steps; a category total made of one movement too.
 - Names are found with word lists and with the people seen in Bizum and transfers, not "wherever they appear". **An unusual name next to a business word, in a card purchase, a direct debit or a counterparty, can still be sent.** A word learned as a surname is also hidden inside business names.
-- Aliases are stable only within one redaction pass. Phase C has to build them from the whole ledger in a fixed order, or store them.
+- Aliases were stable only within one redaction pass. Phase C stores them.
 
 ## Implementation notes
 
@@ -41,5 +41,7 @@ Built on 2027-01-01, steps B2 to B5 of the [connection plan](../plans/claude-api
 
 ## Decided by the owner (2027-01-01), for phase C
 
-- Many small shops have no business word and are sent as `PERSONA_n`, which would make the suggested categories useless for them. In **card payments**, unrecognised shop names may be sent once detected names of people are removed. ADR 0006 has the rule; the code is still strict.
-- Before real data is sent, the lists of first names and surnames must grow: `ITZIAR`, for example, is missing, so `RECIBO Academia clases de Itziar Zubeldia` is sent as written.
+Both are built; see [phase C](phase-c.md).
+
+- Many small shops have no business word and are sent as `PERSONA_n`, which would make the suggested categories useless for them. In **card payments**, unrecognised shop names may be sent once detected names of people are removed. ADR 0006 has the rule.
+- Before real data is sent, the lists of first names and surnames had to grow: `ITZIAR`, for example, was missing, so `RECIBO Academia clases de Itziar Zubeldia` was sent as written.

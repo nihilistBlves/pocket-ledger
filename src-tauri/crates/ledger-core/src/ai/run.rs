@@ -54,16 +54,7 @@ where
     A: Assistant,
     T: DeserializeOwned + JsonSchema + Send + 'static,
 {
-    {
-        let conn = lock(db)?;
-        let settings = settings::load(&conn)?;
-        if !settings.enabled || !settings.features.contains(&feature) {
-            return Err(AiError::Off);
-        }
-        if let Some(reason) = settings.paused {
-            return Err(reason.error());
-        }
-    }
+    check_allowed(&*lock(db)?, feature)?;
     let assistant = connect(key::load(store)?.ok_or(AiError::NoKey)?)?;
     let (attempt_cost, id) = reserve(db, feature.id(), Some(feature), request, options)?;
     let sent = attempts(request, options.retry_delay, || {
@@ -74,6 +65,15 @@ where
         Some(output) => Ok(output),
         None => Err(AiError::Discarded),
     }
+}
+
+/// Whether the switches let `feature` send anything now.
+pub fn check_allowed(conn: &Connection, feature: Feature) -> Result<(), AiError> {
+    let settings = settings::load(conn)?;
+    if !settings.enabled || !settings.features.contains(&feature) {
+        return Err(AiError::Off);
+    }
+    settings.paused.map_or(Ok(()), |reason| Err(reason.error()))
 }
 
 /// "Comprobar": lists the models (free), then sends one tiny request, because only a
@@ -110,6 +110,23 @@ pub async fn check_key<A: Assistant>(
     settings::set_paused(&*lock(db)?, None)
 }
 
+fn worst_attempt(request: &Request) -> Result<u64, AiError> {
+    let input = request.input_tokens_upper_bound()?;
+    if request.model() == Model::Haiku55 && input > HAIKU_MAX_INPUT_TOKENS {
+        return Err(AiError::TooLarge);
+    }
+    Ok(request.model().cost(TokenUsage {
+        input,
+        output: request.max_tokens(),
+        ..TokenUsage::default()
+    }))
+}
+
+/// What is reserved for a request: the worst case of both attempts.
+pub fn worst_case(request: &Request) -> Result<u64, AiError> {
+    Ok(worst_attempt(request)?.saturating_mul(2))
+}
+
 /// The reservation covers the first attempt and the one retry.
 fn reserve(
     db: &Mutex<Connection>,
@@ -118,22 +135,14 @@ fn reserve(
     request: &Request,
     options: &Options,
 ) -> Result<(u64, i64), AiError> {
-    let input = request.input_tokens_upper_bound()?;
-    if request.model() == Model::Haiku55 && input > HAIKU_MAX_INPUT_TOKENS {
-        return Err(AiError::TooLarge);
-    }
-    let attempt_cost = request.model().cost(TokenUsage {
-        input,
-        output: request.max_tokens(),
-        ..TokenUsage::default()
-    });
+    let attempt_cost = worst_attempt(request)?;
     let id = budget::reserve(
         &mut *lock(db)?,
         Reservation {
             feature_id,
             feature,
             model: request.model(),
-            microusd: attempt_cost.saturating_mul(2),
+            microusd: worst_case(request)?,
             over_notice_confirmed: options.over_notice_confirmed,
         },
         &options.now,
@@ -249,6 +258,6 @@ fn error_of(failure: Failure) -> AiError {
     }
 }
 
-fn lock(db: &Mutex<Connection>) -> Result<MutexGuard<'_, Connection>, AiError> {
+pub(super) fn lock(db: &Mutex<Connection>) -> Result<MutexGuard<'_, Connection>, AiError> {
     db.lock().map_err(|_| AiError::Internal)
 }

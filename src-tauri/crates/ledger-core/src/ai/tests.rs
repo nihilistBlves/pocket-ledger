@@ -25,7 +25,7 @@ use super::settings::{self, PauseReason, CONSENT_VERSION};
 use super::{budget, key, AiError, Feature};
 
 const KEY: &str = "sk-ant-fake-key-for-tests-only";
-const NOW: &str = "2027-01-15T10:00:00Z";
+pub(super) const NOW: &str = "2027-01-15T10:00:00Z";
 
 fn db() -> Mutex<Connection> {
     let conn = open_in_memory(&DbKey::from_bytes([0x22; KEY_LEN])).unwrap();
@@ -33,7 +33,7 @@ fn db() -> Mutex<Connection> {
 }
 
 /// AI on, every feature on, a key stored.
-fn ready() -> (Mutex<Connection>, MemoryStore) {
+pub(super) fn ready() -> (Mutex<Connection>, MemoryStore) {
     let db = db();
     let store = MemoryStore::new();
     {
@@ -47,7 +47,7 @@ fn ready() -> (Mutex<Connection>, MemoryStore) {
     (db, store)
 }
 
-fn options() -> Options {
+pub(super) fn options() -> Options {
     Options {
         retry_delay: Duration::ZERO,
         ..Options::at(NOW)
@@ -68,10 +68,10 @@ fn one_movement() -> Request {
 }
 
 fn labels_value() -> Value {
-    json!({"labels": [{"id": 1, "category_id": 1, "confidence": "high", "merchant_name": "Norte"}]})
+    json!({"labels": [{"id": 1, "category_id": 1, "confidence": 95, "merchant_name": "Norte"}]})
 }
 
-fn usage() -> TokenUsage {
+pub(super) fn usage() -> TokenUsage {
     TokenUsage {
         input: 1_000,
         output: 500,
@@ -83,7 +83,7 @@ fn spent(db: &Mutex<Connection>) -> u64 {
     budget::spent_in_month(&db.lock().unwrap(), NOW).unwrap()
 }
 
-fn rows(db: &Mutex<Connection>) -> Vec<(String, Option<i64>, i64)> {
+pub(super) fn rows(db: &Mutex<Connection>) -> Vec<(String, Option<i64>, i64)> {
     let conn = db.lock().unwrap();
     let mut statement = conn
         .prepare("SELECT outcome, cost_microusd, reserved_microusd FROM ai_usage ORDER BY id")
@@ -101,26 +101,28 @@ fn paused(db: &Mutex<Connection>) -> Option<PauseReason> {
 
 // ---- A scripted assistant ----
 
-enum Step {
+pub(super) enum Step {
     Reply(Option<Value>),
     Fail(Failure),
     Stall,
 }
 
 #[derive(Clone, Default)]
-struct Fake {
+pub(super) struct Fake {
     steps: Arc<Mutex<VecDeque<Step>>>,
     calls: Arc<AtomicUsize>,
+    /// The user content of each request sent, as Anthropic would get it.
+    pub(super) sent: Arc<Mutex<Vec<String>>>,
 }
 
 impl Fake {
-    fn with(steps: impl IntoIterator<Item = Step>) -> Self {
+    pub(super) fn with(steps: impl IntoIterator<Item = Step>) -> Self {
         let fake = Fake::default();
         fake.steps.lock().unwrap().extend(steps);
         fake
     }
 
-    fn calls(&self) -> usize {
+    pub(super) fn calls(&self) -> usize {
         self.calls.load(Ordering::SeqCst)
     }
 
@@ -156,10 +158,13 @@ impl Assistant for Fake {
         self.attempt(|_| Some(())).await
     }
 
-    async fn send<T>(&self, _request: &Request) -> Attempt<T>
+    async fn send<T>(&self, request: &Request) -> Attempt<T>
     where
         T: DeserializeOwned + JsonSchema + Send + 'static,
     {
+        let body = request.body().unwrap();
+        let content = body["messages"][0]["content"].as_str().unwrap().to_owned();
+        self.sent.lock().unwrap().push(content);
         self.attempt(|v| serde_json::from_value(v).ok()).await
     }
 }
@@ -864,6 +869,12 @@ fn the_previews_are_redacted_too() {
             );
         }
         assert!(!preview.original.is_empty());
+        if preview.feature == super::Feature::Categorization {
+            // The rule for card payments, and a correction as an example.
+            for text in ["TREBOLINA NORTE", "BAR PERSONA_", "examples", "PAPELERIA"] {
+                assert!(content.contains(text), "{text}: {content}");
+            }
+        }
     }
 }
 
@@ -896,7 +907,7 @@ async fn no_prompt_reply_or_key_reaches_the_log_or_the_database() {
         amount_cents: -2_000,
     }];
     let reply = json!({"labels": [
-        {"id": 1, "category_id": 1, "confidence": "high", "merchant_name": "Berenjena"}
+        {"id": 1, "category_id": 1, "confidence": 95, "merchant_name": "Berenjena"}
     ]});
     let mock = MockHttpClient::new();
     mock.push_json(200, message("end_turn", &reply.to_string()));

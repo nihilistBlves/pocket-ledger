@@ -83,6 +83,7 @@
       <h3>{{ a.consentTitle }}</h3>
       <p class="body">{{ a.sent }}</p>
       <p class="body">{{ a.neverSent }}</p>
+      <p class="body">{{ a.names }}</p>
       <p class="hint muted">{{ a.retention }}</p>
       <label class="check">
         <input type="checkbox" data-test="enable" [checked]="s.enabled" [disabled]="busy()" (change)="toggle($event)" />

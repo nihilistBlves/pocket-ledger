@@ -413,7 +413,7 @@ fn upgrade_from_version_5_adds_the_ai_tables_with_ai_off() {
     }
 
     let conn = open(&path, &key).unwrap();
-    assert_eq!(user_version(&conn), 6);
+    assert_eq!(user_version(&conn), 7);
     assert_eq!(count(&conn, "SELECT count(*) FROM transactions"), 1);
     assert_eq!(count(&conn, "SELECT count(*) FROM ai_usage"), 0);
     assert_eq!(
@@ -424,4 +424,25 @@ fn upgrade_from_version_5_adds_the_ai_tables_with_ai_off() {
         ),
         1
     );
+}
+
+#[test]
+fn upgrade_from_version_6_adds_empty_label_tables() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("ledger.db");
+    let key = test_key();
+    {
+        let mut conn = Connection::open(&path).unwrap();
+        apply_key(&conn, &key).unwrap();
+        migrations().to_version(&mut conn, 6).unwrap();
+        conn.execute("UPDATE ai_settings SET stop_microusd = 11000000", [])
+            .unwrap();
+    }
+
+    let conn = open(&path, &key).unwrap();
+    assert_eq!(user_version(&conn), 7);
+    for table in ["ai_aliases", "ai_labels", "ai_rules"] {
+        assert_eq!(count(&conn, &format!("SELECT count(*) FROM {table}")), 0);
+    }
+    assert_eq!(count(&conn, "SELECT stop_microusd FROM ai_settings"), 11_000_000);
 }

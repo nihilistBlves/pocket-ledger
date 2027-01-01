@@ -14,12 +14,16 @@ pub mod budget;
 pub mod client;
 pub mod error;
 pub mod key;
+pub mod labels;
+mod names;
 pub mod preview;
 pub mod pricing;
 pub mod redact;
 pub mod run;
 pub mod settings;
 
+#[cfg(test)]
+mod labels_tests;
 #[cfg(test)]
 mod tests;
 
@@ -67,9 +71,8 @@ impl Feature {
         Feature::ALL.into_iter().find(|f| f.id() == id)
     }
 
-    /// Whether the app has the feature yet. This phase ships only the connection;
-    /// each later phase flips its own line.
+    /// Whether the app has the feature yet. Each later phase adds its own.
     pub fn is_available(self) -> bool {
-        false
+        matches!(self, Feature::Categorization)
     }
 }

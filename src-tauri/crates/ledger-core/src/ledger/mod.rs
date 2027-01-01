@@ -130,6 +130,8 @@ pub struct TxRow {
     pub parent_category_name: Option<String>,
     /// `none`, `rule`, `learned`, `manual` or `transfer`.
     pub category_source: String,
+    /// The category was put by AI and the owner has not touched it.
+    pub ai_label: bool,
     pub is_transfer: bool,
     pub transfer_peer_id: Option<i64>,
     pub transfer_peer_account_name: Option<String>,

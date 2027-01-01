@@ -8,7 +8,7 @@ function rule(id: number, extra: Partial<RuleRow> = {}): RuleRow {
     id, order: id, pattern: `COMERCIO ${id}`, field: 'any', matchType: 'contains', accountId: null,
     direction: 'any', categoryId: 11, priority: 0, origin: 'manual', accountName: null,
     categoryName: 'Supermercado', parentCategoryName: 'Alimentación', hits: 3, lastHitAt: '2026-11-10',
-    createdAt: '2026-10-01T10:00:00', needsReview: false, affectedRows: 0, ...extra,
+    createdAt: '2026-10-01T10:00:00', needsReview: false, affectedRows: 0, ai: false, ...extra,
   };
 }
 

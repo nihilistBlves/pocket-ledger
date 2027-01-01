@@ -6,7 +6,7 @@ use super::{AiError, Feature};
 
 /// Version of the consent text shown in Ajustes. Raise it when the text changes what
 /// is sent: AI then stays off until the owner accepts again.
-pub const CONSENT_VERSION: i64 = 1;
+pub const CONSENT_VERSION: i64 = 2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PauseReason {

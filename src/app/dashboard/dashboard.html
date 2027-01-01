@@ -182,7 +182,7 @@
                     <span class="desc">{{ r.description }}</span>
                     @if (r.status === 'pending') { <span class="badge badge-strong">{{ l.pending }}</span> }
                   </td>
-                  <td><span class="cat"><i [class]="rowClass(r)"></i>{{ rowCategory(r) }}</span></td>
+                  <td><span class="cat"><i [class]="rowClass(r)"></i><span class="cat-name">{{ rowCategory(r) }}</span>@if (r.aiLabel) { <span class="badge badge-accent" [attr.title]="l.aiLabel"><span aria-hidden="true">{{ l.ai }}</span><span class="sr-only">{{ l.aiLabel }}</span></span> }</span></td>
                   <td class="r num" [class.amt-pos]="r.amountCents > 0 && !r.isTransfer" [class.amt-muted]="r.isTransfer">{{ fmt.signed(r.amountCents) }}</td>
                 </tr>
               }
