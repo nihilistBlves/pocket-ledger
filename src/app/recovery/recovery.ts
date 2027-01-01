@@ -20,7 +20,6 @@ export class Recovery implements OnDestroy {
   private readonly service = inject(BackupService);
   private readonly mode = inject(AppModeService);
   protected readonly t = STRINGS.recovery;
-  protected readonly appName = STRINGS.appName;
 
   protected readonly choice = signal<Choice | null>(null);
   protected readonly pickedName = signal<string | null>(null);

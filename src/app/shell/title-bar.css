@@ -1,0 +1,52 @@
+.bar {
+  position: fixed;
+  inset: 0 0 auto;
+  /* Above dialogs (50): the window can always be moved and closed */
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  height: var(--titlebar-h);
+  padding-left: 28px;
+  user-select: none;
+  cursor: default;
+}
+/* No edge: blur only, fading out at the bottom, so at rest the bar is just the backdrop */
+.bar::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -8px;
+  z-index: -1;
+  backdrop-filter: var(--glass-blur);
+  mask-image: linear-gradient(#000 80%, transparent);
+  pointer-events: none;
+}
+.logo { display: block; pointer-events: none; }
+.controls { display: flex; margin-left: auto; padding-left: 8px; }
+
+/* The button fills the bar height up to the window corner; only the disc is drawn */
+button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: var(--titlebar-h);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-body);
+}
+button:last-child { width: 44px; padding-right: 8px; }
+.disc { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--surface-sunken); }
+svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+button:hover .disc { background: var(--badge-strong); color: var(--text); }
+button.close:hover .disc { background: var(--window-close); color: #ffffff; }
+button:active .disc { transform: scale(0.92); }
+
+.inactive .logo, .inactive button:not(:hover) svg { opacity: 0.5; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .disc { transition: background-color 150ms ease-out, color 150ms ease-out, transform 120ms ease-out; }
+}
+/* Without blur, content needs an opaque bar to scroll under */
+@media (prefers-reduced-transparency: reduce) {
+  .bar::before { inset: 0; background: var(--bg-from); mask-image: none; }
+}

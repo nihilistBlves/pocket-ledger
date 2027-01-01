@@ -191,7 +191,7 @@ describe('Importar screen', () => {
     expect(text).toContain('1 fila no válida');
     expect(text).toContain('Sin cambios · 44 duplicados');
     expect(text).toContain('Deshecha el 01/10/2026');
-    expect(Array.from(el.querySelectorAll('tbody button')).length).toBe(1);
+    expect(Array.from(el.querySelectorAll('[data-test="history"] button')).length).toBe(1);
   });
 
   it('takes a recognised file from the picker to a committed import', async () => {

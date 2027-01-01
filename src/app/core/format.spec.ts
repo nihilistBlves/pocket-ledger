@@ -1,4 +1,5 @@
 import {
+  formatDayHeading,
   formatBp,
   formatEurosInput,
   parseEuros,
@@ -17,6 +18,14 @@ import {
 } from './format';
 
 describe('format helpers', () => {
+  it('names the day of a list group', () => {
+    const now = new Date(2027, 0, 1, 12);
+    expect(formatDayHeading('2027-01-01', now)).toBe('hoy');
+    expect(formatDayHeading('2026-12-31', now)).toBe('ayer');
+    expect(formatDayHeading('2027-01-28', now)).toBe('jueves, 28 de enero');
+    expect(formatDayHeading('2026-11-05', now)).toBe('jueves, 5 de noviembre de 2026');
+  });
+
   it('signs amounts explicitly', () => {
     expect(formatSignedCents(285500)).toBe('+2.855,00 €');
     expect(formatSignedCents(-5230)).toBe('−52,30 €');

@@ -1,7 +1,6 @@
-:host { display: block; min-height: 100vh; }
+:host { display: block; min-height: 100%; padding-top: var(--titlebar-h); }
 .sprite { position: absolute; }
 .recovery { max-width: 880px; margin: 0 auto; padding: 48px 32px; display: flex; flex-direction: column; gap: 16px; }
-.brand { font-size: 16px; font-weight: 600; color: var(--text); }
 .page-head { margin-bottom: 0; }
 .intro { display: flex; flex-direction: column; margin: 0; max-width: none; padding: 20px; gap: 8px; }
 .body { line-height: 1.4; color: var(--text-body); }
@@ -12,14 +11,14 @@
 .form { display: flex; flex-direction: column; gap: 12px; }
 .field { display: flex; flex-direction: column; }
 .input {
-  height: 36px;
+  height: 44px;
   width: 100%;
   padding: 0 12px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--field);
   color: var(--text);
-  font-size: 14px;
+  font-size: 15px;
 }
 .input:focus-visible { border-color: var(--accent); }
 .input:disabled { opacity: 0.6; }

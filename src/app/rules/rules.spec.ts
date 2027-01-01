@@ -80,7 +80,7 @@ describe('Rules screen', () => {
     return { fixture, el: fixture.nativeElement as HTMLElement };
   }
   const text = (el: Element) => el.textContent!.replace(/\s+/g, ' ');
-  const trs = (el: HTMLElement) => Array.from(el.querySelectorAll<HTMLElement>('.tbl tbody tr'));
+  const trs = (el: HTMLElement) => Array.from(el.querySelectorAll<HTMLElement>('.list tr.row'));
   const button = (el: ParentNode, label: string) =>
     Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === label) as HTMLButtonElement;
   function setInput(el: ParentNode, sel: string, value: string) {
@@ -125,13 +125,13 @@ describe('Rules screen', () => {
     expect(text(rows[0])).toContain('Contiene NOMINA ACME');
     expect(text(rows[0])).toContain('En descripción · abonos · Cuenta Cuenta de prueba');
     expect(text(rows[0])).toContain('Prioridad alta');
-    expect(text(rows[0])).toContain('1130/10/2026');
+    expect(text(rows[0])).toContain('11 aciertos30/10/2026');
     expect(text(rows[1])).toContain('Solo cargos');
     expect(text(rows[2])).toContain('Prioridad baja');
-    expect(text(rows[2])).toContain('0Nunca');
+    expect(text(rows[2])).toContain('0 aciertosNunca');
     expect(text(rows[3])).toContain('Aprendida');
     expect(text(rows[1])).toContain('Manual');
-    expect(rows[3].querySelector('.cat i')!.className).toBe('c7');
+    expect(rows[3].querySelector('.plate i')!.className).toBe('c7');
     expect(text(el)).toContain('Mostrando 5 de 5 reglas');
   });
 
@@ -274,14 +274,14 @@ describe('Rules screen', () => {
     const { fixture, el } = await render();
     (el.querySelector('[aria-label="Eliminar regla 2"]') as HTMLButtonElement).click();
     await settle(fixture);
-    const dlg = el.querySelector('[role="dialog"]') as HTMLElement;
+    const dlg = el.querySelector('.dialog:not(.sheet)') as HTMLElement;
     expect(text(dlg)).toContain('¿Eliminar la regla «MERCADONA → Supermercado»?');
     expect(text(dlg)).toContain('Ha categorizado 64 movimientos.');
     expect(backend.of('ledger_delete_rule')).toHaveLength(0);
     button(dlg, 'Eliminar regla').click();
     await settle(fixture);
     expect(backend.of('ledger_delete_rule')[0].args).toEqual({ id: 2 });
-    expect(el.querySelector('[role="dialog"]')).toBeNull();
+    expect(el.querySelector('.dialog:not(.sheet)')).toBeNull();
     expect(text(el.querySelector('.status-line')!)).toContain('Regla eliminada.');
   });
 

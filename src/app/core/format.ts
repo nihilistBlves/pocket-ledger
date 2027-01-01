@@ -93,6 +93,18 @@ export function formatDayMonth(date: string): string {
   return `${d}/${m}`;
 }
 
+const WEEKDAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+
+/** Heading of a day in a list: `hoy`, `ayer`, `jueves, 5 de noviembre`, plus the year when it is not the current one. */
+export function formatDayHeading(date: string, now: Date): string {
+  if (date === isoDate(now)) return 'hoy';
+  if (date === isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))) return 'ayer';
+  const { year, month } = ym(date);
+  const day = Number(date.slice(8, 10));
+  const text = `${WEEKDAYS[new Date(year, month, day).getDay()]}, ${day} de ${MONTHS_LONG[month]}`;
+  return year === now.getFullYear() ? text : `${text} de ${year}`;
+}
+
 /** `YYYY-MM` of a date or ISO date string, in local time for Dates. */
 export function monthOf(value: Date | string): string {
   if (typeof value === 'string') return value.slice(0, 7);

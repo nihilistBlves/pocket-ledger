@@ -118,7 +118,7 @@ describe('Dashboard screen', () => {
     expect(text).toContain('Ver todos (25)');
     expect(text).toContain('Pendiente');
     expect(text).toContain('+25,00 €');
-    expect(el.querySelectorAll('.tbl tbody tr')).toHaveLength(4);
+    expect(el.querySelectorAll('.list tr.row')).toHaveLength(4);
   });
 
   it('describes accounts with suffix and relative sync, and excludes missing balances', async () => {

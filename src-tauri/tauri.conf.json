@@ -14,10 +14,11 @@
     "windows": [
       {
         "title": "Pocket Ledger",
-        "width": 1200,
+        "width": 1024,
         "height": 800,
-        "minWidth": 900,
-        "minHeight": 600
+        "minWidth": 420,
+        "minHeight": 600,
+        "decorations": false
       }
     ],
     "security": {

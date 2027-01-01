@@ -1,0 +1,18 @@
+<header class="bar" [class.inactive]="!focused()" data-tauri-drag-region>
+  <img class="logo" src="logo.svg" [alt]="t.appName" width="24" height="24" draggable="false" />
+  <div class="controls">
+    <button type="button" tabindex="-1" [attr.aria-label]="t.shell.minimize" [title]="t.shell.minimize" (click)="run('minimize')">
+      <span class="disc"><svg aria-hidden="true" viewBox="0 0 10 10"><path d="M1.5 5h7" /></svg></span>
+    </button>
+    <button type="button" tabindex="-1" [attr.aria-label]="maximizeLabel()" [title]="maximizeLabel()" (click)="run('toggleMaximize')">
+      <span class="disc">
+        <svg aria-hidden="true" viewBox="0 0 10 10">
+          <path [attr.d]="maximized() ? restoreIcon : maximizeIcon" />
+        </svg>
+      </span>
+    </button>
+    <button type="button" tabindex="-1" class="close" [attr.aria-label]="t.shell.close" [title]="t.shell.close" (click)="run('close')">
+      <span class="disc"><svg aria-hidden="true" viewBox="0 0 10 10"><path d="M1.8 1.8l6.4 6.4M8.2 1.8L1.8 8.2" /></svg></span>
+    </button>
+  </div>
+</header>

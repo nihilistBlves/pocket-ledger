@@ -58,7 +58,7 @@ describe('Transactions screen', () => {
   }
   const lastFilter = () => backend.of('ledger_transactions').at(-1)!.args!['filter'] as Record<string, unknown>;
   const text = (el: HTMLElement) => el.textContent!.replace(/\s+/g, ' ');
-  const trs = (el: HTMLElement) => Array.from(el.querySelectorAll<HTMLElement>('.tbl tbody tr'));
+  const trs = (el: HTMLElement) => Array.from(el.querySelectorAll<HTMLElement>('.list tr.row'));
   function setSelect(el: HTMLElement, sel: string, value: string) {
     const s = el.querySelector(sel) as HTMLSelectElement;
     s.value = value;
@@ -105,7 +105,7 @@ describe('Transactions screen', () => {
     expect(trs(el)).toHaveLength(3);
     expect(el.querySelector('.month-label')!.textContent).toBe('noviembre 2026');
     const t = text(el);
-    expect(t).toContain('14/11/2026');
+    expect(text(el.querySelector('.day') as HTMLElement)).toBe('ayer');
     expect(t).toContain('−63,18 €');
     expect(t).toContain('+25,00 €');
     expect(trs(el)[0].textContent).toContain('Pendiente');
@@ -196,7 +196,7 @@ describe('Transactions screen', () => {
     expect(document.activeElement).toBe(trs(el)[1]);
     trs(el)[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     await settle(fixture);
-    expect(trs(el)[1].getAttribute('aria-current')).toBe('true');
+    expect(el.querySelector('.dialog')!.getAttribute('aria-labelledby')).toBe('d-title');
     expect(el.querySelector('#d-title')!.textContent).toBe('Comercio 2');
     expect(button(el, 'Guardar cambios').disabled).toBe(true);
 
@@ -247,6 +247,24 @@ describe('Transactions screen', () => {
     expect(backend.of('ledger_set_tags')[0].args).toEqual({ txId: 1, tags: ['Hogar'] });
     expect(backend.of('ledger_set_category')).toHaveLength(0);
     expect(text(el)).toContain('Cambios guardados.');
+  });
+
+  it('keeps the sheet open on Escape while there are unsaved edits', async () => {
+    const { fixture, el } = await render();
+    trs(el)[0].click();
+    await settle(fixture);
+    const escape = () => el.querySelector('.backdrop')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    const note = el.querySelector('#d-note') as HTMLTextAreaElement;
+    note.value = 'x';
+    note.dispatchEvent(new Event('input'));
+    escape();
+    await settle(fixture);
+    expect(el.querySelector('#d-note')).not.toBeNull();
+
+    button(el, 'Descartar').click();
+    escape();
+    await settle(fixture);
+    expect(el.querySelector('#d-note')).toBeNull();
   });
 
   it('discards the draft', async () => {

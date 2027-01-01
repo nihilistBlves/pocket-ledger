@@ -14,7 +14,7 @@
 <header class="page-head">
   <h1>{{ t.title }}</h1>
 </header>
-<p class="intro">{{ t.intro }}</p>
+<p class="intro page-note">{{ t.intro }}</p>
 
 @if (error(); as err) {
   <div class="banner is-error alert" role="alert">
@@ -47,7 +47,7 @@
 @switch (step()) {
   @case ('start') {
     <div class="grid">
-      <section class="card span-4" aria-labelledby="h-pick">
+      <section class="card wide" aria-labelledby="h-pick">
         <div class="card-head"><h2 class="title-sm" id="h-pick" #stepHeading tabindex="-1">{{ t.pickTitle }}</h2></div>
         <p class="body">{{ t.pickBody }}</p>
         <div class="pick-action">
@@ -62,7 +62,7 @@
         </div>
       </section>
 
-      <section class="card card-flush span-8" aria-labelledby="h-hist">
+      <section class="card card-flush wide" aria-labelledby="h-hist">
         <div class="card-head">
           <h2 class="title-sm" id="h-hist">{{ t.historyTitle }}</h2>
           @if (history().length > 0) {
@@ -72,45 +72,27 @@
         @if (history().length === 0) {
           <p class="empty muted">{{ historyLoaded() ? t.historyEmpty : t.loading }}</p>
         } @else {
-          <table class="tbl top" data-test="history">
-            <thead>
-              <tr>
-                <th scope="col" class="c-date">{{ t.colDate }}</th>
-                <th scope="col">{{ t.colFile }}</th>
-                <th scope="col" class="c-acc">{{ t.colAccount }}</th>
-                <th scope="col" class="c-mov">{{ t.colMovements }}</th>
-                <th scope="col" class="r c-act"><span class="sr-only">{{ t.colActions }}</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (b of history(); track b.id) {
-                <tr>
-                  <td class="num">{{ dateTime(b.importedAt) }}</td>
-                  <td>{{ fileName(b) }}<span class="incl">{{ b.profile }}</span></td>
-                  <td>{{ b.accountName }}</td>
-                  @if (b.undoneAt) {
-                    <td class="num muted">{{ t.undone(date(b.undoneAt)) }}</td>
-                  } @else {
-                    <td class="num">
-                      {{ batchCounts(b) }}
-                      @if (b.errors > 0) {
-                        <span class="incl">{{ t.invalidCount(b.errors) }}</span>
-                      }
-                    </td>
-                  }
-                  <td class="r">
-                    @if (b.canUndo) {
-                      <button type="button" class="btn btn-secondary btn-sm" [disabled]="busy() !== null" (click)="askUndoBatch(b)">
-                        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-undo" /></svg>{{ t.undo }}
-                      </button>
-                    } @else {
-                      <span class="muted">—</span>
-                    }
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
+          <ul class="list" data-test="history">
+            @for (b of history(); track b.id) {
+              <li class="row">
+                <div class="r-main">
+                  <span class="plate" aria-hidden="true"><i></i><b><svg class="icon" focusable="false"><use href="#i-file" /></svg></b></span>
+                  <div class="r-body">
+                    <div class="r-title"><span>{{ fileName(b) }}</span></div>
+                    <div class="r-sub wrap">
+                      @if (b.undoneAt) { {{ t.undone(date(b.undoneAt)) }} } @else { <span class="num">{{ batchCounts(b) }}</span>@if (b.errors > 0) { · {{ t.invalidCount(b.errors) }} } }
+                    </div>
+                    <div class="r-sub wrap">{{ b.accountName }} · {{ b.profile }} · <span class="num">{{ dateTime(b.importedAt) }}</span></div>
+                  </div>
+                </div>
+                @if (b.canUndo) {
+                  <button type="button" class="btn btn-secondary btn-sm" [disabled]="busy() !== null" (click)="askUndoBatch(b)">
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-undo" /></svg>{{ t.undo }}
+                  </button>
+                }
+              </li>
+            }
+          </ul>
         }
       </section>
     </div>
@@ -423,36 +405,32 @@
         </div>
       </section>
       <div class="grid">
-        <section class="card card-flush" [class.span-8]="p.parseErrorCount > 0" [class.span-12]="p.parseErrorCount === 0" aria-labelledby="h-prev">
+        <section class="card card-flush" aria-labelledby="h-prev">
           <div class="card-head">
             <h2 class="title-sm" id="h-prev">{{ t.firstRows }}</h2>
             <span class="caption">{{ t.firstRowsCaption(p.rows.length, p.validRows) }}</span>
           </div>
-          <table class="tbl" data-test="rows">
+          <table class="list" data-test="rows">
             <thead>
-              <tr>
-                <th scope="col" class="rn c-rn">{{ t.colRow }}</th>
-                <th scope="col" class="c-date2">{{ t.colDate }}</th>
-                <th scope="col">{{ t.colConcept }}</th>
-                <th scope="col" class="r c-amt">{{ t.colAmount }}</th>
-                <th scope="col" class="c-st">{{ t.colStatus }}</th>
-              </tr>
+              <tr><th scope="col">{{ t.colConcept }}</th><th scope="col">{{ t.colAmount }}</th></tr>
             </thead>
             <tbody>
               @for (r of p.rows; track r.rowNumber) {
-                <tr>
-                  <td class="num muted">{{ r.rowNumber }}</td>
-                  <td class="num">{{ date(r.date) }}</td>
-                  <td>{{ r.description }}</td>
-                  <td class="r num" [class.amt-pos]="r.amountCents > 0">{{ signed(r) }}</td>
-                  <td><span [class]="r.status === 'new' ? 'status-new' : 'status-dup'">{{ statusText(r) }}</span></td>
+                <tr class="row">
+                  <td class="r-main">
+                    <div class="r-body">
+                      <div class="r-title"><span>{{ r.description }}</span></div>
+                      <div class="r-sub">{{ t.colRow }} {{ r.rowNumber }} · <span class="num">{{ date(r.date) }}</span></div>
+                    </div>
+                  </td>
+                  <td class="r-end num" [class.amt-pos]="r.amountCents > 0">{{ signed(r) }}<div class="r-sub"><span [class]="r.status === 'new' ? 'status-new' : 'status-dup'">{{ statusText(r) }}</span></div></td>
                 </tr>
               }
             </tbody>
           </table>
         </section>
         @if (p.parseErrorCount > 0) {
-          <section class="card span-4" aria-labelledby="h-bad">
+          <section class="card wide" aria-labelledby="h-bad">
             <div class="card-head"><h2 class="title-sm" id="h-bad">{{ t.badTitle }}</h2></div>
             <ul class="err-list" data-test="errors">
               @for (e of p.parseErrors; track e.rowNumber) {

@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { App } from './app';
 import { AppInfoService } from './core/app-info.service';
 import { TAURI_INVOKE } from './core/tauri';
@@ -23,22 +23,23 @@ describe('App', () => {
     }).compileComponents();
   });
 
-  it('renders the nav items and the app info', async () => {
+  it('renders the tabs, the sub-tabs of a section and the app info', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    const links = Array.from(el.querySelectorAll('nav a')).map((a) => a.textContent?.trim());
-    expect(links).toEqual([
-      'Resumen',
-      'Movimientos',
-      'Categorías',
-      'Reglas',
-      'Presupuestos',
-      'Cuentas',
-      'Importar',
-      'Ajustes',
-    ]);
+    const labels = (sel: string) => Array.from(el.querySelectorAll(sel)).map((a) => a.textContent?.trim());
+    expect(labels('.tabbar a')).toEqual(['Resumen', 'Movimientos', 'Presupuestos', 'Cuentas', 'Ajustes']);
+    expect(el.querySelector('.subtabs')).toBeNull();
+
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/reglas');
+    await fixture.whenStable();
+    expect(labels('.subtabs a')).toEqual(['Lista', 'Categorías', 'Reglas']);
+    expect(labels('.tabbar a.active')).toEqual(['Movimientos']);
+
+    await router.navigateByUrl('/ajustes');
+    await fixture.whenStable();
     expect(el.querySelector('.app-info')?.textContent).toContain('9.9.9');
   });
 });

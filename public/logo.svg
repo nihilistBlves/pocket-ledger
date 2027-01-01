@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img"><title>Pocket Ledger (16 to 32 px)</title>
+  <defs>
+  <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#74e6ea"/><stop offset="1" stop-color="#16a9c9"/></linearGradient>
+  <linearGradient id="h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.84"/><stop offset="1" stop-color="#fff" stop-opacity="1"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#tile)"/>
+  <g transform="translate(-51 -31) scale(1.2)">
+  <circle cx="256" cy="104" r="50" fill="#fff"/>
+  <path d="M110 268C96 222 96 178 106 158C112 146 124 144 138 149C168 160 196 178 214 200Z" fill="#fff" fill-opacity=".9"/>
+  <g transform="matrix(-1 0 0 1 512 0)">
+  <path d="M110 268C96 222 96 178 106 158C112 146 124 144 138 149C168 160 196 178 214 200Z" fill="#fff" fill-opacity=".9"/>
+  </g>
+  <path d="M256 180C352 180 412 228 412 300C412 378 348 424 256 424C164 424 100 378 100 300C100 228 160 180 256 180Z" fill="url(#h)"/>
+  <rect x="188" y="196" width="136" height="26" rx="13" fill="#0a7c94"/>
+  <ellipse cx="256" cy="340" rx="76" ry="52" fill="#16a9c9" fill-opacity=".5"/>
+  <circle cx="176" cy="276" r="22" fill="#0a7c94"/>
+  <g transform="matrix(-1 0 0 1 512 0)">
+  <circle cx="176" cy="276" r="22" fill="#0a7c94"/>
+  </g>
+  <ellipse cx="230" cy="340" rx="13" ry="20" fill="#0a7c94"/>
+  <g transform="matrix(-1 0 0 1 512 0)">
+  <ellipse cx="230" cy="340" rx="13" ry="20" fill="#0a7c94"/>
+  </g>
+  </g>
+</svg>

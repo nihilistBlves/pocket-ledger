@@ -3,12 +3,13 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { BankService, toCommandError } from '../bank/bank.service';
 import { CommandError } from '../bank/bank.models';
-import { formatCents, formatDate, formatSignedCents, monthOf, monthRange } from '../core/format';
+import { formatCents, formatDate, formatDayHeading, formatSignedCents, monthOf, monthRange } from '../core/format';
 import { STRINGS } from '../core/strings';
 import { NOW } from '../ledger/clock';
 import { CategoryOption, TransferSuggestion, TxFilter, TxRow, TxSummary } from '../ledger/ledger.models';
 import { categoryColorClass } from '../ledger/colors';
 import { LedgerService } from '../ledger/ledger.service';
+import { Modal } from '../ledger/modal';
 import { MonthSelector } from '../ledger/month-selector';
 
 export const PAGE_SIZE = 100;
@@ -52,7 +53,7 @@ function sameTags(a: string[], b: string[]): boolean {
 
 @Component({
   selector: 'app-transactions',
-  imports: [MonthSelector],
+  imports: [Modal, MonthSelector],
   templateUrl: './transactions.html',
   styleUrl: './transactions.css',
 })
@@ -74,6 +75,11 @@ export class Transactions {
   protected readonly dateTo = signal('');
   protected readonly direction = signal<Direction>('all');
   protected readonly pendingOnly = signal(false);
+  protected readonly filtersOpen = signal(false);
+  /** Active filters among those folded behind the "Filtros" button. */
+  protected readonly moreFilters = computed(
+    () => [this.accountId() !== null, this.category(), this.dateFrom() || this.dateTo(), this.pendingOnly()].filter(Boolean).length,
+  );
   private debounce: ReturnType<typeof setTimeout> | null = null;
 
   // Data
@@ -89,7 +95,19 @@ export class Transactions {
   protected readonly suggestions = signal<TransferSuggestion[]>([]);
   private requestId = 0;
 
-  // Selection and draft of the detail panel
+  /** Rows arrive newest first; each run of the same date becomes one group. */
+  protected readonly days = computed(() => {
+    const today = this.now();
+    const out: { date: string; label: string; rows: TxRow[] }[] = [];
+    for (const row of this.rows()) {
+      const last = out.at(-1);
+      if (last?.date === row.date) last.rows.push(row);
+      else out.push({ date: row.date, label: formatDayHeading(row.date, today), rows: [row] });
+    }
+    return out;
+  });
+
+  // Selection and draft of the detail sheet
   protected readonly selectedId = signal<number | null>(null);
   protected readonly draftCategory = signal<number | null>(null);
   protected readonly draftTags = signal<string[]>([]);
@@ -316,6 +334,11 @@ export class Transactions {
     this.resetDraft(row);
   }
 
+  /** Backdrop or Escape: unsaved edits are only thrown away with the close button or "Descartar". */
+  protected dismissDetail(): void {
+    if (!this.dirty()) this.closeDetail();
+  }
+
   protected closeDetail(): void {
     this.selectedId.set(null);
   }
@@ -324,8 +347,8 @@ export class Transactions {
     const el = event.currentTarget as HTMLElement;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      const next = (event.key === 'ArrowDown' ? el.nextElementSibling : el.previousElementSibling) as HTMLElement | null;
-      next?.focus();
+      const all = Array.from(el.closest('table')!.querySelectorAll<HTMLElement>('tr.row'));
+      all[all.indexOf(el) + (event.key === 'ArrowDown' ? 1 : -1)]?.focus();
     } else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       this.select(row);

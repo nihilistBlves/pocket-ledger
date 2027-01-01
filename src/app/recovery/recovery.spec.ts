@@ -85,14 +85,11 @@ describe('Recovery mode', () => {
     await settle(fixture);
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('app-recovery')).toBeNull();
-    expect(Array.from(el.querySelectorAll('nav a')).map((a) => a.textContent?.trim())).toEqual([
+    expect(Array.from(el.querySelectorAll('.tabbar a')).map((a) => a.textContent?.trim())).toEqual([
       'Resumen',
       'Movimientos',
-      'Categorías',
-      'Reglas',
       'Presupuestos',
       'Cuentas',
-      'Importar',
       'Ajustes',
     ]);
   });

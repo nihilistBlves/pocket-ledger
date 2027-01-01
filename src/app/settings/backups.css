@@ -1,21 +1,23 @@
 :host { display: contents; }
 .sprite { position: absolute; }
-.sec { display: flex; flex-direction: column; padding: 20px; gap: 12px; max-width: 720px; }
+.page-head { justify-content: center; }
+.page-head h1 { margin: 0; }
+.sec { display: flex; flex-direction: column; align-self: center; width: 100%; max-width: 640px; padding: 24px; gap: 12px; }
 .sec > .btn { align-self: flex-start; }
 .body { line-height: 1.4; color: var(--text-body); }
 .status { font-size: 14px; color: var(--text); }
 .status strong { font-weight: 500; }
 .form { display: flex; flex-direction: column; gap: 16px; }
-.field { display: flex; flex-direction: column; max-width: 420px; }
+.field { display: flex; flex-direction: column; }
 .input {
-  height: 36px;
+  height: 44px;
   width: 100%;
   padding: 0 12px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--field);
   color: var(--text);
-  font-size: 14px;
+  font-size: 15px;
 }
 .input:focus-visible { border-color: var(--accent); }
 .input:disabled { opacity: 0.6; }

@@ -1,15 +1,11 @@
 .confirm { max-width: 520px; }
 .review { list-style: none; margin: 0; padding: 0; }
-.review li { display: grid; grid-template-columns: minmax(0, 1fr) 220px auto; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
+.review li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
 .review li:first-child { border-top: 0; }
-.who { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 12px; line-height: 1.4; }
+.who { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 12px; line-height: 1.4; }
 .who strong { font-size: 14px; font-weight: 500; color: var(--text); }
 .original-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .who .num { white-space: normal; }
 h3:focus { outline: none; }
 .eval { max-width: 420px; }
 .eval caption { text-align: left; padding-bottom: 8px; }
-@media (max-width: 1000px) {
-  .review li { grid-template-columns: minmax(0, 1fr) auto; }
-  .who { grid-column: 1 / -1; }
-}

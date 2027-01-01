@@ -1,12 +1,13 @@
 <header class="page-head">
   <h1>{{ t.title }}</h1>
   <div class="page-actions">
-    <app-month-selector [month]="month()" (monthChange)="setMonth($event)" />
     <button type="button" class="btn btn-primary" (click)="openAdd()">
       <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" /></svg>{{ t.add }}
     </button>
   </div>
 </header>
+
+<app-month-selector class="month-row" [month]="month()" (monthChange)="setMonth($event)" />
 
 <div class="status-line" role="status" aria-live="polite">
   @if (status(); as s) {
@@ -56,8 +57,8 @@
     </section>
   }
 
-  <section class="card card-flush" aria-labelledby="h-bud" [attr.aria-busy]="loading()">
-    <div class="card-head">
+  <section class="bud-sec" aria-labelledby="h-bud" [attr.aria-busy]="loading()">
+    <div class="sec-head">
       <h2 class="title-sm" id="h-bud">{{ t.tableTitle(monthLabel()) }}</h2>
       @if (pace() !== null && d.dayOfMonth !== null) {
         <span class="caption legend-pace"><i aria-hidden="true"></i>{{ t.paceLegend(fmt.bp((d.dayOfMonth / d.daysInMonth) * 10000)) }}</span>
@@ -66,65 +67,40 @@
       }
     </div>
     @if (d.budgets.length === 0) {
-      <p class="empty">{{ t.empty }}</p>
+      <p class="card empty">{{ t.empty }}</p>
     } @else {
-      <table class="tbl bud">
-        <thead>
-          <tr>
-            <th scope="col">{{ t.colCategory }}</th>
-            <th scope="col" class="r col-b">{{ t.colBudget }}</th>
-            <th scope="col" class="r col-s">{{ t.colSpent }}</th>
-            <th scope="col" class="r col-a">{{ t.colAvailable }}</th>
-            <th scope="col" class="col-p">{{ t.colProgress }}</th>
-            <th scope="col" class="col-act"><span class="sr-only">{{ t.colActions }}</span></th>
-          </tr>
-        </thead>
-        <tbody class="two">
-          @for (r of d.budgets; track r.categoryId) {
-            <tr>
-              <td>
-                <span class="cat"><i [class]="fmt.colorClass(r.color)"></i>{{ r.name }}</span>
-                @if (r.isGroup) { <span class="incl">{{ t.groupLine(r.childNames.join(', ')) }}</span> }
-                @else if (r.parentName) { <span class="cp">{{ r.parentName }}</span> }
-              </td>
-              <td class="r num">{{ fmt.cents(r.amountCents) }}</td>
-              <td class="r num" [class.muted]="r.spentCents === 0">{{ fmt.cents(r.spentCents) }}</td>
-              <td class="r num" [class.amt-neg]="r.status === 'over'">
-                {{ fmt.cents(r.remainingCents) }}
-                @if (r.status === 'over') {
-                  <span class="over"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M8 2.5l6 10.5H2zM8 7v3M8 11.5v.01" /></svg>{{ t.exceededLabel }}</span>
-                }
-              </td>
-              <td>
-                <div class="prog" [class.is-warn]="r.status === 'warn'" [class.is-over]="r.status === 'over'" role="progressbar" [attr.aria-label]="rowLabel(r)" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="pctValue(r)">
-                  <span class="track">
-                    <span class="fill" [style.width.%]="fillWidth(r)"></span>
-                    @if (pace() !== null) { <span class="pace" [style.left.%]="pace()"></span> }
-                  </span>
-                  <span class="pct num">{{ fmt.bp(r.percentBp) }}</span>
-                </div>
-              </td>
-              <td class="r">
-                <button type="button" class="btn-icon" [attr.aria-label]="t.edit(r.name)" (click)="openEdit(r)">
-                  <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M10.5 3.5l2 2L6 12l-3 1 1-3z" /></svg>
-                </button>
-              </td>
-            </tr>
-          }
-        </tbody>
-        @if (kpis(); as k) {
-          <tfoot>
-            <tr>
-              <td>{{ t.total }}</td>
-              <td class="r num">{{ fmt.cents(k.tot.budgetCents) }}</td>
-              <td class="r num">{{ fmt.cents(k.tot.spentCents) }}</td>
-              <td class="r num">{{ fmt.cents(k.tot.remainingCents) }}</td>
-              <td><span class="num">{{ k.pct }}</span></td>
-              <td></td>
-            </tr>
-          </tfoot>
+      <ul class="bud">
+        @for (r of d.budgets; track r.categoryId) {
+          <li class="card">
+            <div class="b-head">
+              <span class="plate" aria-hidden="true"><i [class]="fmt.colorClass(r.color)"></i><b>{{ r.name.charAt(0) }}</b></span>
+              <div class="r-body">
+                <div class="r-title"><span>{{ r.name }}</span></div>
+                @if (r.isGroup) { <div class="r-sub">{{ t.groupLine(r.childNames.join(', ')) }}</div> }
+                @else if (r.parentName) { <div class="r-sub">{{ r.parentName }}</div> }
+              </div>
+              <button type="button" class="btn-icon" [attr.aria-label]="t.edit(r.name)" (click)="openEdit(r)">
+                <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M10.5 3.5l2 2L6 12l-3 1 1-3z" /></svg>
+              </button>
+            </div>
+            <p class="b-left">
+              <strong class="num" [class.amt-neg]="r.status === 'over'">{{ fmt.cents(r.remainingCents) }}</strong>
+              <span>{{ t.leftOf(fmt.cents(r.amountCents)) }}</span>
+            </p>
+            <div class="prog" [class.is-warn]="r.status === 'warn'" [class.is-over]="r.status === 'over'" role="progressbar" [attr.aria-label]="rowLabel(r)" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="pctValue(r)">
+              <span class="track">
+                <span class="fill" [style.width.%]="fillWidth(r)"></span>
+                @if (pace() !== null) { <span class="pace" [style.left.%]="pace()"></span> }
+              </span>
+            </div>
+            <div class="b-foot">
+              <span class="num">{{ t.spentAmount(fmt.cents(r.spentCents)) }}</span>
+              @if (r.status === 'over') { <span class="over"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M8 2.5l6 10.5H2zM8 7v3M8 11.5v.01" /></svg>{{ t.exceededLabel }}</span> }
+              <span class="pct num" [class.amt-neg]="r.status === 'over'">{{ fmt.bp(r.percentBp) }}</span>
+            </div>
+          </li>
         }
-      </table>
+      </ul>
     }
   </section>
 
@@ -136,32 +112,25 @@
     @if (d.unbudgeted.length === 0) {
       <p class="empty">{{ t.unbudgetedNone }}</p>
     } @else {
-      <table class="tbl">
-        <thead>
-          <tr>
-            <th scope="col">{{ t.colCategory }}</th>
-            <th scope="col" class="r col-s">{{ t.colSpent }}</th>
-            <th scope="col" class="r col-avg">{{ t.colAvg }}</th>
-            <th scope="col" class="col-add"><span class="sr-only">{{ t.colActions }}</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (u of d.unbudgeted; track u.categoryId) {
-            <tr>
-              <td><span class="cat"><i [class]="fmt.colorClass(u.color)"></i>{{ u.name }}</span>@if (u.parentName) { <span class="cp">{{ u.parentName }}</span> }@if (u.groupOnly) { <span class="cp">{{ t.groupOnly }}</span> }</td>
-              <td class="r num">{{ fmt.cents(u.spentCents) }}</td>
-              <td class="r num">{{ fmt.cents(u.avg3Cents) }}</td>
-              <td class="r">
-                @if (!u.groupOnly) {
-                  <button type="button" class="btn btn-secondary btn-sm" [attr.aria-label]="t.addRowFor(u.name)" (click)="openAdd(u.categoryId, u.avg3Cents)">
-                    <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" /></svg>{{ t.addRow }}
-                  </button>
-                }
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
+      <ul class="list">
+        @for (u of d.unbudgeted; track u.categoryId) {
+          <li class="row">
+            <div class="r-main">
+              <span class="plate" aria-hidden="true"><i [class]="fmt.colorClass(u.color)"></i><b>{{ u.name.charAt(0) }}</b></span>
+              <div class="r-body">
+                <div class="r-title"><span>{{ u.name }}</span></div>
+                @if (u.groupOnly) { <div class="r-sub">{{ t.groupOnly }}</div> } @else if (u.parentName) { <div class="r-sub">{{ u.parentName }}</div> }
+              </div>
+            </div>
+            <div class="r-end"><span class="num">{{ fmt.cents(u.spentCents) }}</span><div class="r-sub num">{{ t.colAvg }}: {{ fmt.cents(u.avg3Cents) }}</div></div>
+            @if (!u.groupOnly) {
+              <button type="button" class="btn-icon" [attr.aria-label]="t.addRowFor(u.name)" (click)="openAdd(u.categoryId, u.avg3Cents)">
+                <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" /></svg>
+              </button>
+            }
+          </li>
+        }
+      </ul>
     }
     @if (d.uncategorizedCents > 0) {
       <p class="hint note">{{ t.uncategorizedNote(fmt.cents(d.uncategorizedCents)) }}</p>

@@ -1,5 +1,5 @@
 :host { display: contents; }
-.sec { display: flex; flex-direction: column; padding: 20px; gap: 12px; max-width: 720px; }
+.sec { display: flex; flex-direction: column; align-self: center; width: 100%; max-width: 640px; padding: 24px; gap: 12px; }
 .sec > .btn { align-self: flex-start; }
 .body { line-height: 1.4; color: var(--text-body); }
 .status { font-size: 14px; color: var(--text); overflow-wrap: anywhere; }
