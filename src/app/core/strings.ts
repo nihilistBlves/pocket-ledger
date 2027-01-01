@@ -13,7 +13,6 @@ export const STRINGS = {
   },
   shell: {
     mainNavLabel: 'Navegación principal',
-    appInfoTitle: 'Estado de la aplicación',
     appInfoLoading: 'Cargando…',
     appInfoUnavailable: 'No disponible fuera de la aplicación de escritorio',
     version: 'versión',

@@ -75,11 +75,11 @@
         <div class="conn-title">
           <h2 class="title-sm" id="h-conn">{{ bankName() }}</h2>
           @if (isConnected()) {
-            <span class="badge badge-linen"><span class="dot" aria-hidden="true"></span>{{ t.badge.connected }}</span>
+            <span class="badge badge-neutral"><span class="dot" aria-hidden="true"></span>{{ t.badge.connected }}</span>
           } @else if (isExpired()) {
-            <span class="badge badge-honey"><span class="dot dot-warn" aria-hidden="true"></span>{{ t.badge.expired }}</span>
+            <span class="badge badge-strong"><span class="dot dot-warn" aria-hidden="true"></span>{{ t.badge.expired }}</span>
           } @else {
-            <span class="badge badge-linen"><span class="dot dot-off" aria-hidden="true"></span>{{ t.badge.notConnected }}</span>
+            <span class="badge badge-neutral"><span class="dot dot-off" aria-hidden="true"></span>{{ t.badge.notConnected }}</span>
           }
         </div>
         @if (connection(); as c) {

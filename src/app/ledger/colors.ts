@@ -2,14 +2,14 @@ import { ColorToken } from './ledger.models';
 
 /** The fixed palette (DESIGN.md chart palette) with its Spanish colour names, in picker order. */
 export const COLOR_PALETTE: ReadonlyArray<{ token: ColorToken; label: string }> = [
-  { token: 'cat-1', label: 'Ámbar' },
-  { token: 'cat-2', label: 'Terracota' },
-  { token: 'cat-3', label: 'Glicinia' },
-  { token: 'cat-4', label: 'Oliva' },
-  { token: 'cat-5', label: 'Corteza' },
-  { token: 'cat-6', label: 'Oro viejo' },
-  { token: 'cat-7', label: 'Verde azulado' },
-  { token: 'cat-8', label: 'Ciruela' },
+  { token: 'cat-1', label: 'Naranja' },
+  { token: 'cat-2', label: 'Rojo' },
+  { token: 'cat-3', label: 'Violeta' },
+  { token: 'cat-4', label: 'Verde' },
+  { token: 'cat-5', label: 'Grafito' },
+  { token: 'cat-6', label: 'Amarillo' },
+  { token: 'cat-7', label: 'Turquesa' },
+  { token: 'cat-8', label: 'Rosa' },
   { token: 'other', label: 'Gris' },
 ];
 

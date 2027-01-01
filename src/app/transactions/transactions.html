@@ -149,8 +149,8 @@
                     <span class="tr-mark" aria-hidden="true">⇄</span><span class="sr-only">{{ l.transfer }}: </span>
                   }
                   <span class="desc">{{ r.description }}</span>
-                  @if (r.status === 'pending') { <span class="badge badge-honey">{{ l.pending }}</span> }
-                  @if (r.stale) { <span class="badge badge-linen">{{ t.stale }}</span> }
+                  @if (r.status === 'pending') { <span class="badge badge-strong">{{ l.pending }}</span> }
+                  @if (r.stale) { <span class="badge badge-neutral">{{ t.stale }}</span> }
                   @if (subLine(r); as sub) { <span class="cp">{{ sub }}</span> }
                 </div>
               </td>
@@ -158,7 +158,7 @@
               <td class="col-tags">
                 @if (r.tags.length) {
                   <span class="tags" [attr.title]="r.tags.join(', ')">
-                    <span class="tag tag-linen">{{ r.tags[0] }}</span>
+                    <span class="tag tag-neutral">{{ r.tags[0] }}</span>
                     @if (r.tags.length > 1) { <span class="muted">+{{ r.tags.length - 1 }}</span> }
                   </span>
                 } @else {
@@ -223,7 +223,7 @@
           <label class="field-label" for="d-taginput">{{ t.tags }}</label>
           <div class="chips">
             @for (tag of draftTags(); track tag) {
-              <span class="tag tag-linen">{{ tag }}
+              <span class="tag tag-neutral">{{ tag }}
                 <button type="button" [attr.aria-label]="t.removeTag(tag)" (click)="removeTag(tag)">
                   <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" /></svg>
                 </button>

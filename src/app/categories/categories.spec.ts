@@ -129,9 +129,9 @@ describe('Categories screen', () => {
 
     setInput(panel, '#c-name', '  Café ');
     setSelect(panel, '#c-parent', '5');
-    byLabel(panel, 'Terracota').click();
+    byLabel(panel, 'Rojo').click();
     await settle(fixture);
-    expect(byLabel(panel, 'Terracota').getAttribute('aria-pressed')).toBe('true');
+    expect(byLabel(panel, 'Rojo').getAttribute('aria-pressed')).toBe('true');
     button(panel, 'Guardar cambios').click();
     await settle(fixture);
     expect(backend.of('ledger_update_category').at(-1)!.args).toEqual({ id: 3, name: 'Café', parentId: 5, color: 'cat-2' });
@@ -163,7 +163,7 @@ describe('Categories screen', () => {
     expect(text(panel)).toContain('No se puede renombrar, mover ni eliminar.');
     expect(panel.querySelector('#c-name')).toBeNull();
     expect(button(panel, 'Eliminar…')).toBeUndefined();
-    byLabel(panel, 'Oliva').click();
+    byLabel(panel, 'Verde').click();
     await settle(fixture);
     button(panel, 'Guardar cambios').click();
     await settle(fixture);

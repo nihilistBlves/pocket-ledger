@@ -8,25 +8,25 @@
         <ul>
           @for (item of navItems; track item.path) {
             <li>
-              <a [routerLink]="item.path" routerLinkActive="active">{{ item.label }}</a>
+              <a [routerLink]="item.path" routerLinkActive="active">
+                <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path [attr.d]="item.icon" /></svg>
+                {{ item.label }}
+              </a>
             </li>
           }
         </ul>
       </nav>
+      <p class="app-info">
+        @if (info(); as i) {
+          {{ t.shell.version }} <span class="num">{{ i.version }}</span>
+        } @else if (infoError()) {
+          {{ t.shell.appInfoUnavailable }}
+        } @else {
+          {{ t.shell.appInfoLoading }}
+        }
+      </p>
     </aside>
     <main class="main">
-      <section class="card" aria-labelledby="app-info-title">
-        <h2 id="app-info-title" class="caption">{{ t.shell.appInfoTitle }}</h2>
-        <p class="app-info">
-          @if (info(); as i) {
-            {{ i.name }} · {{ t.shell.version }} <span class="num">{{ i.version }}</span>
-          } @else if (infoError()) {
-            <span class="muted">{{ t.shell.appInfoUnavailable }}</span>
-          } @else {
-            <span class="muted">{{ t.shell.appInfoLoading }}</span>
-          }
-        </p>
-      </section>
       <router-outlet />
     </main>
   </div>

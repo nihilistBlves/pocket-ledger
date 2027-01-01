@@ -180,7 +180,7 @@
                   <td class="num muted">{{ fmt.dayMonth(r.date) }}</td>
                   <td [attr.title]="rowTitle(r)">
                     <span class="desc">{{ r.description }}</span>
-                    @if (r.status === 'pending') { <span class="badge badge-honey">{{ l.pending }}</span> }
+                    @if (r.status === 'pending') { <span class="badge badge-strong">{{ l.pending }}</span> }
                   </td>
                   <td><span class="cat"><i [class]="rowClass(r)"></i>{{ rowCategory(r) }}</span></td>
                   <td class="r num" [class.amt-pos]="r.amountCents > 0 && !r.isTransfer" [class.amt-muted]="r.isTransfer">{{ fmt.signed(r.amountCents) }}</td>
