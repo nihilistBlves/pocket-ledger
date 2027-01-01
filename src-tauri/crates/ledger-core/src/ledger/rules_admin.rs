@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use super::period::{iso, parse_date};
 use super::{LedgerError, Result, EFFECTIVE_DATE};
 use crate::normalize::normalize_text;
-use crate::rules::{categorize, load_rules, rule_matches, StoredRule, TxView};
+use crate::rules::{categorize, is_rule_target, load_rules, rule_matches, StoredRule, TxView};
 
 pub const MAX_PATTERN_CHARS: usize = 100;
 /// Length of the window (in days, `today` included) used to test and apply a rule.
@@ -56,6 +56,10 @@ pub struct RuleRow {
     pub hits: i64,
     pub last_hit_at: Option<String>,
     pub created_at: String,
+    /// A learned rule to a transfer or system category: suspended until the owner decides.
+    pub needs_review: bool,
+    /// Movements that currently hold the category because of this learned rule.
+    pub learned_rows: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -129,17 +133,10 @@ fn validate(conn: &Connection, input: &RuleInput) -> Result<RuleInput> {
             return Err(LedgerError::InvalidInput("unknown account"));
         }
     }
-    let category: Option<(String, i64)> = conn
-        .query_row(
-            "SELECT kind, is_system FROM categories WHERE id = ?1",
-            [input.category_id],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )
-        .optional()?;
-    let Some((kind, is_system)) = category else {
+    let Some(allowed) = is_rule_target(conn, input.category_id)? else {
         return Err(LedgerError::NotFound("category"));
     };
-    if is_system != 0 || !matches!(kind.as_str(), "income" | "expense") {
+    if !allowed {
         return Err(LedgerError::InvalidInput(
             "rules cannot point to a transfer or system category",
         ));
@@ -155,7 +152,10 @@ fn validate(conn: &Connection, input: &RuleInput) -> Result<RuleInput> {
 pub fn list_rules(conn: &Connection) -> Result<Vec<RuleRow>> {
     let mut stmt = conn.prepare(
         "SELECT r.id, r.pattern, r.field, r.match_type, r.account_id, r.direction, r.category_id,
-                r.priority, r.origin, a.name, c.name, pc.name, r.hits, r.last_hit_at, r.created_at
+                r.priority, r.origin, a.name, c.name, pc.name, r.hits, r.last_hit_at, r.created_at,
+                r.needs_review,
+                (SELECT count(*) FROM transactions t
+                  WHERE t.rule_id = r.id AND t.category_source = 'learned')
          FROM rules r
          LEFT JOIN accounts a ON a.id = r.account_id
          JOIN categories c ON c.id = r.category_id
@@ -181,6 +181,8 @@ pub fn list_rules(conn: &Connection) -> Result<Vec<RuleRow>> {
                 hits: r.get(12)?,
                 last_hit_at: r.get(13)?,
                 created_at: r.get(14)?,
+                needs_review: r.get(15)?,
+                learned_rows: r.get(16)?,
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -316,11 +318,16 @@ pub fn save_rule(
     if clash.is_some() {
         return Err(LedgerError::Conflict("an identical rule already exists"));
     }
+    // Replacing a suspended rule also undoes what it had categorized.
+    let freed = match id {
+        Some(id) => release_if_suspended(&dbtx, id)?,
+        None => Vec::new(),
+    };
     let rule_id = match id {
         Some(id) => {
             dbtx.execute(
                 "UPDATE rules SET pattern = ?1, field = ?2, match_type = ?3, account_id = ?4, direction = ?5,
-                        category_id = ?6, priority = ?7, origin = 'manual',
+                        category_id = ?6, priority = ?7, origin = 'manual', needs_review = 0,
                         updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
                  WHERE id = ?8",
                 params![
@@ -354,7 +361,7 @@ pub fn save_rule(
         }
     };
 
-    let mut recategorized = 0;
+    let mut recategorized = run_rules(&dbtx, &freed)?;
     if apply_to_existing {
         let saved = load_rules(&dbtx)?
             .into_iter()
@@ -366,7 +373,7 @@ pub fn save_rule(
             .filter(|row| rule_matches(&saved, &view_of(row)))
             .map(|row| row.id)
             .collect();
-        recategorized = run_rules(&dbtx, &candidates)?;
+        recategorized += run_rules(&dbtx, &candidates)?;
     }
 
     let row = list_rules(&dbtx)?
@@ -380,13 +387,52 @@ pub fn save_rule(
     })
 }
 
-/// Deletes a rule. Rows it categorized keep their category (`rule_id` becomes NULL).
-pub fn delete_rule(conn: &Connection, id: i64) -> Result<()> {
-    let n = conn.execute("DELETE FROM rules WHERE id = ?1", [id])?;
-    if n == 0 {
-        return Err(LedgerError::NotFound("rule"));
+/// When the rule is waiting for review, takes its category back from the rows it
+/// learned-categorized and returns them.
+fn release_if_suspended(conn: &Connection, id: i64) -> Result<Vec<i64>> {
+    let ids: Vec<i64> = conn
+        .prepare(
+            "SELECT t.id FROM transactions t JOIN rules r ON r.id = t.rule_id
+             WHERE r.id = ?1 AND r.needs_review = 1 AND t.category_source = 'learned'",
+        )?
+        .query_map([id], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    for tx in &ids {
+        conn.execute(
+            "UPDATE transactions SET category_id = NULL, category_source = 'none', rule_id = NULL
+             WHERE id = ?1",
+            [tx],
+        )?;
     }
+    Ok(ids)
+}
+
+/// Deletes a rule. Rows it categorized keep their category (`rule_id` becomes NULL),
+/// except for a rule waiting for review: its rows lose that category and go through
+/// the other rules again, so they count in the totals.
+pub fn delete_rule(conn: &Connection, id: i64) -> Result<()> {
+    let dbtx = conn.unchecked_transaction()?;
+    require_rule(&dbtx, id)?;
+    let freed = release_if_suspended(&dbtx, id)?;
+    dbtx.execute("DELETE FROM rules WHERE id = ?1", [id])?;
+    categorize(&dbtx, &freed)?;
+    dbtx.commit()?;
     Ok(())
+}
+
+/// The owner confirms a suspended learned rule: it applies again, also to the
+/// uncategorized rows received meanwhile.
+pub fn keep_rule(conn: &Connection, id: i64) -> Result<ApplyResult> {
+    let dbtx = conn.unchecked_transaction()?;
+    require_rule(&dbtx, id)?;
+    dbtx.execute("UPDATE rules SET needs_review = 0 WHERE id = ?1", [id])?;
+    let ids: Vec<i64> = dbtx
+        .prepare("SELECT id FROM transactions WHERE category_source = 'none' ORDER BY id")?
+        .query_map([], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    let recategorized = run_rules(&dbtx, &ids)?;
+    dbtx.commit()?;
+    Ok(ApplyResult { recategorized })
 }
 
 /// Re-runs every rule over own-account rows without a category (`category_source = 'none'`

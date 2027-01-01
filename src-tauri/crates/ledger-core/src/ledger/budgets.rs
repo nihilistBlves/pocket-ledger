@@ -12,7 +12,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 
 use super::period::{iso, last_day_of_month, month_key, parse_month, periods};
-use super::{LedgerError, Result, EFFECTIVE_DATE};
+use super::{LedgerError, Result, COUNTED, EFFECTIVE_DATE};
 
 pub const MAX_BUDGET_CENTS: i64 = 100_000_000;
 
@@ -54,6 +54,9 @@ pub struct BudgetRow {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UnbudgetedRow {
+    /// A group whose subcategories have budgets: only its own rows are shown, and
+    /// the group itself cannot get a budget.
+    pub group_only: bool,
     pub category_id: i64,
     pub name: String,
     pub parent_name: Option<String>,
@@ -113,7 +116,7 @@ fn net_spend(conn: &Connection, from: &str, to: &str) -> Result<HashMap<i64, i64
          FROM transactions t
          JOIN accounts a ON a.id = t.account_id AND a.is_own = 1
          JOIN categories c ON c.id = t.category_id
-         WHERE c.kind <> 'transfer' AND {EFFECTIVE_DATE} BETWEEN ?1 AND ?2
+         WHERE c.kind <> 'transfer' AND {COUNTED} AND {EFFECTIVE_DATE} BETWEEN ?1 AND ?2
          GROUP BY t.category_id"
     );
     let mut stmt = conn.prepare(&sql)?;
@@ -272,15 +275,16 @@ pub fn budgets(conn: &Connection, month: &str, today: &str) -> Result<BudgetMont
         if spent_cents <= 0 {
             continue;
         }
+        // A budget on a subcategory does not cover what sits directly on its group.
         let covered = active.contains_key(&c.id)
-            || c.parent_id.is_some_and(|p| active.contains_key(&p))
-            || kids
-                .get(&c.id)
-                .is_some_and(|k| k.iter().any(|k| active.contains_key(&k.id)));
+            || c.parent_id.is_some_and(|p| active.contains_key(&p));
         if covered {
             continue;
         }
         unbudgeted.push(UnbudgetedRow {
+            group_only: kids
+                .get(&c.id)
+                .is_some_and(|k| k.iter().any(|k| active.contains_key(&k.id))),
             category_id: c.id,
             name: c.name.clone(),
             parent_name: c
@@ -303,7 +307,7 @@ pub fn budgets(conn: &Connection, month: &str, today: &str) -> Result<BudgetMont
          FROM transactions t
          JOIN accounts a ON a.id = t.account_id AND a.is_own = 1
          LEFT JOIN categories c ON c.id = t.category_id
-         WHERE (t.category_id IS NULL OR c.kind = 'system') AND {EFFECTIVE_DATE} BETWEEN ?1 AND ?2"
+         WHERE (t.category_id IS NULL OR c.kind = 'system') AND {COUNTED} AND {EFFECTIVE_DATE} BETWEEN ?1 AND ?2"
     );
     let uncategorized_cents: i64 = conn.query_row(&sql, params![from, to], |r| r.get(0))?;
 

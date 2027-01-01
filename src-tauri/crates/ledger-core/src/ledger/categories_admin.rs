@@ -141,7 +141,7 @@ fn build_tree(conn: &Connection, month: Option<&str>) -> Result<Vec<CategoryNode
             "SELECT t.category_id, count(*), COALESCE(sum(t.amount_cents), 0),
                     COALESCE(sum(CASE WHEN t.amount_cents < 0 THEN -t.amount_cents ELSE 0 END), 0)
              FROM transactions t JOIN accounts a ON a.id = t.account_id AND a.is_own = 1
-             WHERE t.category_id IS NOT NULL AND {EFFECTIVE_DATE} BETWEEN ?1 AND ?2
+             WHERE t.category_id IS NOT NULL AND t.stale_at IS NULL AND {EFFECTIVE_DATE} BETWEEN ?1 AND ?2
              GROUP BY t.category_id"
         );
         for (id, v) in id_map(conn, &sql, params![from, to])? {

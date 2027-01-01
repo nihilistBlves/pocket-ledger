@@ -19,6 +19,13 @@ pub struct SetCategoryResult {
     pub rule_id: Option<i64>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TransferSuggestion {
+    pub out: TxRow,
+    pub incoming: TxRow,
+}
+
 fn require_tx(conn: &Connection, tx_id: i64) -> Result<()> {
     let found: Option<i64> =
         conn.query_row("SELECT id FROM transactions WHERE id = ?1", [tx_id], |r| r.get(0)).optional()?;
@@ -31,14 +38,17 @@ fn one_row(conn: &Connection, tx_id: i64) -> Result<TxRow> {
 
 /// Sets the category by hand, learns a rule from it (similar rows follow) and, when
 /// `create_rule` is set, also stores a user-owned "contains" rule on the merchant key.
+/// Rules (learned or created) only ever point to income or expense categories.
 pub fn set_category(conn: &Connection, tx_id: i64, category_id: i64, create_rule: bool) -> Result<SetCategoryResult> {
     let dbtx = conn.unchecked_transaction()?;
     require_tx(&dbtx, tx_id)?;
-    let category_exists: Option<i64> = dbtx
-        .query_row("SELECT id FROM categories WHERE id = ?1", [category_id], |r| r.get(0))
-        .optional()?;
-    if category_exists.is_none() {
+    let Some(rule_target) = rules::is_rule_target(&dbtx, category_id)? else {
         return Err(LedgerError::NotFound("category"));
+    };
+    if create_rule && !rule_target {
+        return Err(LedgerError::InvalidInput(
+            "rules cannot point to a transfer or system category",
+        ));
     }
 
     let learned = rules::learn_from_correction(&dbtx, tx_id, category_id)?;
@@ -62,7 +72,10 @@ pub fn set_category(conn: &Connection, tx_id: i64, category_id: i64, create_rule
                 .optional()?;
             let id = match existing {
                 Some(id) => {
-                    dbtx.execute("UPDATE rules SET category_id = ?1, origin = 'manual' WHERE id = ?2", params![category_id, id])?;
+                    dbtx.execute(
+                        "UPDATE rules SET category_id = ?1, origin = 'manual', needs_review = 0 WHERE id = ?2",
+                        params![category_id, id],
+                    )?;
                     id
                 }
                 None => rules::create_manual_rule(&dbtx, &NewRule::contains(&key, category_id))?,
@@ -154,7 +167,44 @@ pub fn set_tags(conn: &Connection, tx_id: i64, tags: &[String]) -> Result<TxRow>
     Ok(row)
 }
 
-/// Undoes an automatic transfer link (either side); returns both rows afterwards.
+/// Links a suggested pair the owner confirmed; returns both rows afterwards.
+pub fn confirm_transfer(conn: &Connection, out_id: i64, in_id: i64) -> Result<Vec<TxRow>> {
+    let dbtx = conn.unchecked_transaction()?;
+    if !crate::transfers::confirm(&dbtx, out_id, in_id)? {
+        return Err(LedgerError::Conflict("these movements can no longer be a transfer"));
+    }
+    let rows = rows_by_ids(&dbtx, &[out_id, in_id])?;
+    dbtx.commit()?;
+    Ok(rows)
+}
+
+/// The owner says a suggested pair is not a transfer: it is never proposed again.
+pub fn reject_transfer(conn: &Connection, out_id: i64, in_id: i64) -> Result<()> {
+    let dbtx = conn.unchecked_transaction()?;
+    require_tx(&dbtx, out_id)?;
+    require_tx(&dbtx, in_id)?;
+    if out_id == in_id {
+        return Err(LedgerError::InvalidInput("a transfer needs two movements"));
+    }
+    crate::transfers::reject(&dbtx, out_id, in_id)?;
+    dbtx.commit()?;
+    Ok(())
+}
+
+/// Suggested pairs (outflow, inflow) the owner can confirm, oldest first.
+pub fn transfer_suggestions(conn: &Connection) -> Result<Vec<TransferSuggestion>> {
+    crate::transfers::suggestions(conn)?
+        .into_iter()
+        .map(|(out_id, in_id)| {
+            Ok(TransferSuggestion {
+                out: one_row(conn, out_id)?,
+                incoming: one_row(conn, in_id)?,
+            })
+        })
+        .collect()
+}
+
+/// Undoes a transfer link (either side) and remembers it; returns both rows afterwards.
 pub fn unlink_transfer(conn: &Connection, tx_id: i64) -> Result<Vec<TxRow>> {
     let dbtx = conn.unchecked_transaction()?;
     require_tx(&dbtx, tx_id)?;

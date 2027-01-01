@@ -9,7 +9,9 @@ use serde::Serialize;
 
 use super::period::{iso, month_key, periods, twelve_months};
 use super::transactions::query_rows;
-use super::{PeriodTotals, Result, TxRow, EFFECTIVE_DATE};
+use super::{
+    PeriodTotals, Result, TxRow, COUNTED, EFFECTIVE_DATE, EXPENSE_CENTS, INCOME_CENTS,
+};
 
 /// Rows shown under "Últimos movimientos".
 pub const RECENT_LIMIT: i64 = 6;
@@ -79,10 +81,9 @@ const AGG_FROM: &str = "FROM transactions t
 fn totals(conn: &Connection, from: &str, to: &str) -> Result<PeriodTotals> {
     let (income, expense): (i64, i64) = conn.query_row(
         &format!(
-            "SELECT COALESCE(SUM(CASE WHEN t.amount_cents > 0 THEN t.amount_cents END), 0),
-                    COALESCE(SUM(CASE WHEN t.amount_cents < 0 THEN -t.amount_cents END), 0)
+            "SELECT COALESCE(SUM({INCOME_CENTS}), 0), COALESCE(SUM({EXPENSE_CENTS}), 0)
              {AGG_FROM}
-             WHERE a.is_own = 1 AND COALESCE(c.kind, '') <> 'transfer'
+             WHERE a.is_own = 1 AND COALESCE(c.kind, '') <> 'transfer' AND {COUNTED}
                AND {EFFECTIVE_DATE} BETWEEN ?1 AND ?2"
         ),
         [from, to],
@@ -98,10 +99,10 @@ fn evolution(conn: &Connection, last_month_start: chrono::NaiveDate, current: Pe
     };
     let mut stmt = conn.prepare(&format!(
         "SELECT substr({EFFECTIVE_DATE}, 1, 7) AS m,
-                COALESCE(SUM(CASE WHEN t.amount_cents > 0 THEN t.amount_cents END), 0),
-                COALESCE(SUM(CASE WHEN t.amount_cents < 0 THEN -t.amount_cents END), 0)
+                COALESCE(SUM({INCOME_CENTS}), 0),
+                COALESCE(SUM({EXPENSE_CENTS}), 0)
          {AGG_FROM}
-         WHERE a.is_own = 1 AND COALESCE(c.kind, '') <> 'transfer'
+         WHERE a.is_own = 1 AND COALESCE(c.kind, '') <> 'transfer' AND {COUNTED}
            AND {EFFECTIVE_DATE} BETWEEN ?1 AND ?2
          GROUP BY m"
     ))?;
@@ -136,13 +137,15 @@ fn category_spend(conn: &Connection, from: &str, to: &str) -> Result<Vec<Categor
            SELECT CASE WHEN c.id IS NULL OR c.key = 'uncategorized' THEN NULL ELSE top.id END AS id,
                   CASE WHEN c.id IS NULL OR c.key = 'uncategorized' THEN NULL ELSE top.name END AS name,
                   CASE WHEN c.id IS NULL OR c.key = 'uncategorized' THEN NULL ELSE top.key END AS key,
-                  -t.amount_cents AS cents
+                  {EXPENSE_CENTS} AS cents
            {AGG_FROM}
            LEFT JOIN categories top ON top.id = COALESCE(c.parent_id, c.id)
-           WHERE a.is_own = 1 AND COALESCE(c.kind, '') <> 'transfer' AND t.amount_cents < 0
+           WHERE a.is_own = 1 AND COALESCE(c.kind, '') <> 'transfer' AND {COUNTED}
+             AND (t.amount_cents < 0 OR c.kind = 'expense')
              AND {EFFECTIVE_DATE} BETWEEN ?1 AND ?2
          ) g
          GROUP BY g.id
+         HAVING SUM(g.cents) > 0
          ORDER BY SUM(g.cents) DESC, COALESCE(g.name, 'Sin categoría')"
     ))?;
     let rows = stmt

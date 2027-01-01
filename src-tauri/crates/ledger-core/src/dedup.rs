@@ -13,7 +13,8 @@ use rusqlite::{params, Connection, OptionalExtension, Result};
 use sha2::{Digest, Sha256};
 
 use crate::model::{NewTransaction, TxSource, TxStatus};
-use crate::normalize::normalize_text;
+use crate::normalize::{merchant_key, normalize_text};
+use crate::transfers;
 
 /// A pending row can become the booked row if its date is at most this many days away.
 const PROMOTE_WINDOW_DAYS: i64 = 5;
@@ -447,6 +448,17 @@ fn rewrite_row(
         [id],
         |r| Ok((r.get(0)?, r.get(1)?)),
     )?;
+    // A linked transfer stops matching its peer when any of these changes.
+    let pair_broken: bool = conn.query_row(
+        "SELECT transfer_peer_id IS NOT NULL
+                AND (amount_cents != ?2 OR currency != ?3 OR booking_date IS NOT ?4)
+         FROM transactions WHERE id = ?1",
+        params![id, tx.amount_cents, tx.currency, tx.booking_date],
+        |r| r.get(0),
+    )?;
+    if pair_broken {
+        transfers::release(conn, id)?;
+    }
     // Same fingerprint: keep the stored index. Changed: find a free slot.
     let idx = if old_fp == decision.fingerprint {
         old_idx
@@ -464,7 +476,7 @@ fn rewrite_row(
             status = ?1, booking_date = ?2, value_date = ?3, amount_cents = ?4, currency = ?5,
             description = ?6, counterparty = ?7, remittance = ?8,
             entry_reference = COALESCE(?9, entry_reference),
-            fingerprint = ?10, occurrence_index = ?11
+            fingerprint = ?10, occurrence_index = ?11, stale_at = NULL
          WHERE id = ?12",
         params![
             tx.status.as_str(),
@@ -484,38 +496,184 @@ fn rewrite_row(
     Ok(())
 }
 
-/// Deletes pending rows of `account_id` dated within `[date_from, date_to]`
-/// that the latest bank fetch no longer returned (`seen_ids` are the ids of
-/// every row of that fetch). Rows the user touched (manual category, notes,
-/// tags) are kept. Only bank sync calls this, never file imports.
+/// A pending row the latest fetch no longer returned.
+struct Gone {
+    id: i64,
+    date: Option<String>,
+    amount_cents: i64,
+    currency: String,
+    merchant: Option<String>,
+    /// The owner set a category, a note or a tag on it.
+    edited: bool,
+    manual_category: bool,
+}
+
+impl Gone {
+    /// Same merchant, currency and direction, at most `PROMOTE_WINDOW_DAYS` apart.
+    /// The amount may differ (fuel, hotels).
+    fn could_become(
+        &self,
+        conn: &Connection,
+        booked_date: &str,
+        amount_cents: i64,
+        currency: &str,
+        merchant: Option<&str>,
+    ) -> Result<bool> {
+        if self.merchant.is_none()
+            || self.merchant.as_deref() != merchant
+            || self.currency != currency
+            || self.amount_cents.signum() != amount_cents.signum()
+        {
+            return Ok(false);
+        }
+        conn.query_row(
+            "SELECT COALESCE(abs(julianday(?1) - julianday(?2)) <= ?3, 0)",
+            params![booked_date, self.date, PROMOTE_WINDOW_DAYS],
+            |r| r.get(0),
+        )
+    }
+}
+
+/// The one booked row that clearly replaced `gone`, if any: stored after it,
+/// without edits of its own, and claimed by no other vanished pending row.
+fn replacement(
+    conn: &Connection,
+    account_id: i64,
+    gone: &Gone,
+    all_gone: &[Gone],
+) -> Result<Option<i64>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, booking_date, amount_cents, currency, description, counterparty
+         FROM transactions
+         WHERE account_id = ?1 AND status = 'booked' AND id > ?2
+           AND category_source != 'manual' AND (notes IS NULL OR notes = '')
+           AND (?3 = 0 OR transfer_peer_id IS NULL)",
+    )?;
+    let rows = stmt
+        .query_map(params![account_id, gone.id, gone.manual_category], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, i64>(2)?,
+                r.get::<_, String>(3)?,
+                merchant_key(&r.get::<_, String>(4)?, r.get::<_, Option<String>>(5)?.as_deref()),
+            ))
+        })?
+        .collect::<Result<Vec<_>>>()?;
+    let mut found = None;
+    for (id, date, amount, currency, merchant) in rows {
+        if !gone.could_become(conn, &date, amount, &currency, merchant.as_deref())? {
+            continue;
+        }
+        let mut claims = 0;
+        for other in all_gone {
+            if other.could_become(conn, &date, amount, &currency, merchant.as_deref())? {
+                claims += 1;
+            }
+        }
+        if claims != 1 || found.is_some() {
+            return Ok(None);
+        }
+        found = Some(id);
+    }
+    Ok(found)
+}
+
+/// Moves the owner's category, note and tags from a pending row to the booked one.
+fn move_edits(conn: &Connection, from: i64, to: i64) -> Result<()> {
+    conn.execute(
+        "UPDATE transactions SET category_id = p.category_id, category_source = 'manual', rule_id = NULL
+         FROM (SELECT category_id FROM transactions WHERE id = ?1 AND category_source = 'manual') AS p
+         WHERE transactions.id = ?2",
+        params![from, to],
+    )?;
+    conn.execute(
+        "UPDATE transactions SET notes = (SELECT notes FROM transactions WHERE id = ?1)
+         WHERE id = ?2",
+        params![from, to],
+    )?;
+    conn.execute(
+        "INSERT OR IGNORE INTO transaction_tags (transaction_id, tag_id)
+         SELECT ?2, tag_id FROM transaction_tags WHERE transaction_id = ?1",
+        params![from, to],
+    )?;
+    Ok(())
+}
+
+/// Handles the pending bank rows of `account_id`, dated up to `date_to`, that the
+/// latest fetch no longer returned (`seen_ids` are the ids of every row of that
+/// fetch). The caller's window must start at the oldest pending row it still
+/// wants to keep (see `bank::sync`), so anything older is gone too.
+///
+/// Untouched rows are deleted. A row with the owner's edits hands them to the
+/// booked row that replaced it when that is unambiguous; otherwise it is marked
+/// stale, which keeps it out of every total. Returns how many rows were deleted.
+/// Only bank sync calls this, never file imports.
 pub fn reconcile_stale_pending(
     conn: &Connection,
     account_id: i64,
-    date_from: &str,
     date_to: &str,
     seen_ids: &[i64],
 ) -> Result<usize> {
     let seen: HashSet<i64> = seen_ids.iter().copied().collect();
-    let mut stmt = conn.prepare(
-        "SELECT t.id FROM transactions t
-         WHERE t.account_id = ?1 AND t.status = 'pending'
-           AND COALESCE(t.booking_date, t.value_date) BETWEEN ?2 AND ?3
-           AND t.category_source != 'manual'
-           AND (t.notes IS NULL OR t.notes = '')
-           AND NOT EXISTS (SELECT 1 FROM transaction_tags g WHERE g.transaction_id = t.id)",
-    )?;
-    let stale: Vec<i64> = stmt
-        .query_map(params![account_id, date_from, date_to], |r| {
-            r.get::<_, i64>(0)
-        })?
-        .collect::<Result<Vec<i64>>>()?
-        .into_iter()
-        .filter(|id| !seen.contains(id))
-        .collect();
-    for id in &stale {
-        conn.execute("DELETE FROM transactions WHERE id = ?1", [id])?;
+    for id in &seen {
+        conn.execute("UPDATE transactions SET stale_at = NULL WHERE id = ?1", [id])?;
     }
-    Ok(stale.len())
+    let gone: Vec<Gone> = conn
+        .prepare(
+            "SELECT t.id, COALESCE(t.booking_date, t.value_date), t.amount_cents, t.currency,
+                    t.description, t.counterparty, t.category_source = 'manual',
+                    (t.notes IS NOT NULL AND t.notes != '')
+                      OR EXISTS (SELECT 1 FROM transaction_tags g WHERE g.transaction_id = t.id)
+             FROM transactions t
+             WHERE t.account_id = ?1 AND t.status = 'pending' AND t.source = 'bank'
+               AND COALESCE(t.booking_date, t.value_date) <= ?2
+             ORDER BY t.id",
+        )?
+        .query_map(params![account_id, date_to], |r| {
+            let manual: bool = r.get(6)?;
+            Ok(Gone {
+                id: r.get(0)?,
+                date: r.get(1)?,
+                amount_cents: r.get(2)?,
+                currency: r.get(3)?,
+                merchant: merchant_key(
+                    &r.get::<_, String>(4)?,
+                    r.get::<_, Option<String>>(5)?.as_deref(),
+                ),
+                edited: manual || r.get::<_, bool>(7)?,
+                manual_category: manual,
+            })
+        })?
+        .collect::<Result<Vec<_>>>()?
+        .into_iter()
+        .filter(|g| !seen.contains(&g.id))
+        .collect();
+
+    // Decide every move before deleting anything, so claims are counted on all rows.
+    let mut moves = Vec::with_capacity(gone.len());
+    for g in &gone {
+        moves.push(if g.edited {
+            replacement(conn, account_id, g, &gone)?
+        } else {
+            None
+        });
+    }
+    let mut deleted = 0;
+    for (g, target) in gone.iter().zip(moves) {
+        if let Some(to) = target {
+            move_edits(conn, g.id, to)?;
+        } else if g.edited {
+            conn.execute(
+                "UPDATE transactions SET stale_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+                 WHERE id = ?1 AND stale_at IS NULL",
+                [g.id],
+            )?;
+            continue;
+        }
+        deleted += conn.execute("DELETE FROM transactions WHERE id = ?1", [g.id])?;
+    }
+    Ok(deleted)
 }
 
 #[cfg(test)]
@@ -857,7 +1015,7 @@ mod tests {
     }
 
     #[test]
-    fn reconcile_deletes_only_unseen_unedited_pending_rows_in_range() {
+    fn reconcile_deletes_unseen_unedited_pending_rows_and_marks_edited_ones() {
         let mut f = fixture();
         let created = run(
             &mut f,
@@ -898,10 +1056,16 @@ mod tests {
             .unwrap();
 
         let deleted =
-            reconcile_stale_pending(&f.conn, f.own_a, "2026-03-01", "2026-03-31", &[ids[0]])
+            reconcile_stale_pending(&f.conn, f.own_a, "2026-03-31", &[ids[0]])
                 .unwrap();
-        assert_eq!(deleted, 1);
-        assert_eq!(rows_in_db(&f), 6);
+        // "NO VISTO", and the one older than the window: the bank stopped reporting both.
+        assert_eq!(deleted, 2);
+        assert_eq!(rows_in_db(&f), 5);
+        // The three edited rows stay, marked as stale.
+        assert_eq!(
+            count(&f.conn, "SELECT count(*) FROM transactions WHERE stale_at IS NOT NULL"),
+            3
+        );
         assert_eq!(
             count(
                 &f.conn,
@@ -909,5 +1073,67 @@ mod tests {
             ),
             0
         );
+    }
+
+    fn totals_of_march(f: &Fixture) -> i64 {
+        crate::ledger::dashboard(&f.conn, "2026-03", "2026-04-15").unwrap().totals.expense_cents
+    }
+
+    fn fuel_pending(f: &mut Fixture) -> i64 {
+        let fuel = category_id(&f.conn, "transport.fuel");
+        let id = run(f, vec![pending("2026-03-01", -10_000, "GASOLINERA SOL")]).seen_ids[0];
+        crate::ledger::set_category(&f.conn, id, fuel, false).unwrap();
+        crate::ledger::set_notes(&f.conn, id, Some("viaje demo")).unwrap();
+        crate::ledger::set_tags(&f.conn, id, &["coche".to_string()]).unwrap();
+        id
+    }
+
+    // Audit F2.
+    #[test]
+    fn edits_move_to_the_booked_row_that_replaced_a_pending_one() {
+        let mut f = fixture();
+        fuel_pending(&mut f);
+        let r = run(&mut f, vec![booked("2026-03-02", -4_210, "GASOLINERA SOL")]);
+        reconcile_stale_pending(&f.conn, f.own_a, "2026-03-05", &r.seen_ids).unwrap();
+        assert_eq!(rows_in_db(&f), 1);
+        assert_eq!(totals_of_march(&f), 4_210);
+        let row = &crate::ledger::list_transactions(&f.conn, &Default::default()).unwrap().rows[0];
+        assert_eq!(row.category_key.as_deref(), Some("transport.fuel"));
+        assert_eq!(row.category_source, "manual");
+        assert_eq!(row.notes.as_deref(), Some("viaje demo"));
+        assert_eq!(row.tags, vec!["coche".to_string()]);
+    }
+
+    #[test]
+    fn an_ambiguous_replacement_leaves_the_pending_row_out_of_totals() {
+        let mut f = fixture();
+        let id = fuel_pending(&mut f);
+        let r = run(
+            &mut f,
+            vec![
+                booked("2026-03-02", -4_210, "GASOLINERA SOL"),
+                booked("2026-03-03", -3_000, "GASOLINERA SOL"),
+            ],
+        );
+        reconcile_stale_pending(&f.conn, f.own_a, "2026-03-05", &r.seen_ids).unwrap();
+        assert_eq!(rows_in_db(&f), 3);
+        assert_eq!(totals_of_march(&f), 7_210);
+        let page = crate::ledger::list_transactions(&f.conn, &Default::default()).unwrap();
+        assert_eq!(page.summary.expense_cents, 7_210);
+        assert!(page.rows.iter().any(|row| row.id == id && row.stale));
+
+        // The bank reports it again: it counts once more.
+        reconcile_stale_pending(&f.conn, f.own_a, "2026-03-06", &[id, r.seen_ids[0], r.seen_ids[1]])
+            .unwrap();
+        assert_eq!(totals_of_march(&f), 17_210);
+    }
+
+    // Audit F3.
+    #[test]
+    fn a_vanished_pending_row_older_than_the_window_is_removed() {
+        let mut f = fixture();
+        run(&mut f, vec![pending("2026-03-01", -30_000, "HOTEL DEMO")]);
+        reconcile_stale_pending(&f.conn, f.own_a, "2026-03-30", &[]).unwrap();
+        assert_eq!(rows_in_db(&f), 0);
     }
 }
