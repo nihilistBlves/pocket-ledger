@@ -10,6 +10,7 @@
 use rusqlite::{params, Connection, OptionalExtension, Result};
 
 use crate::normalize::{merchant_key, normalize_text};
+use crate::transfers;
 
 /// Which text of the transaction a rule looks at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -143,12 +144,25 @@ pub(crate) struct TxView {
     pub(crate) description: String,
 }
 
-/// All rules, best first: manual before learned, then priority, then longer
-/// pattern, then newest.
+/// Whether a rule may point to this category: income and expense only, never the
+/// system or transfer ones (a rule there would hide payments from the totals).
+/// `None` when the category does not exist.
+pub(crate) fn is_rule_target(conn: &Connection, category_id: i64) -> Result<Option<bool>> {
+    conn.query_row(
+        "SELECT kind IN ('income', 'expense') AND is_system = 0 FROM categories WHERE id = ?1",
+        [category_id],
+        |r| r.get(0),
+    )
+    .optional()
+}
+
+/// The rules in force, best first: manual before learned, then priority, then longer
+/// pattern, then newest. Rules waiting for the owner's review do not apply.
 pub(crate) fn load_rules(conn: &Connection) -> Result<Vec<StoredRule>> {
     let mut stmt = conn.prepare(
         "SELECT id, pattern, field, match_type, account_id, direction, category_id, origin, priority
          FROM rules
+         WHERE needs_review = 0
          ORDER BY (origin = 'manual') DESC, priority DESC, length(pattern) DESC, id DESC",
     )?;
     let rules = stmt
@@ -267,7 +281,8 @@ pub struct LearnOutcome {
 
 /// The user set `category_id` on a transaction: store it as a manual category
 /// and learn a rule from its merchant, so similar transactions follow. The
-/// latest correction wins; user-made (manual) rules are never modified.
+/// latest correction wins; user-made (manual) rules are never modified. A
+/// transfer or system category applies to that row only: nothing is learned.
 pub fn learn_from_correction(
     conn: &Connection,
     tx_id: i64,
@@ -289,16 +304,8 @@ pub fn learn_from_correction(
     // an internal transfer: unlink both sides and let the rules re-categorize the peer.
     let unlinked_peer = match peer {
         Some(peer_id) if category_id != transfer_cat => {
-            conn.execute(
-                "UPDATE transactions
-                 SET transfer_peer_id = NULL, category_id = NULL, category_source = 'none', rule_id = NULL
-                 WHERE id = ?1 AND category_source = 'transfer'",
-                [peer_id],
-            )?;
-            conn.execute(
-                "UPDATE transactions SET transfer_peer_id = NULL WHERE id IN (?1, ?2)",
-                params![tx_id, peer_id],
-            )?;
+            transfers::release(conn, tx_id)?;
+            transfers::reject(conn, tx_id, peer_id)?;
             Some(peer_id)
         }
         _ => None,
@@ -309,6 +316,12 @@ pub fn learn_from_correction(
     )?;
     if let Some(peer_id) = unlinked_peer {
         categorize(conn, &[peer_id])?;
+    }
+    if is_rule_target(conn, category_id)? != Some(true) {
+        return Ok(LearnOutcome {
+            rule_id: None,
+            recategorized: 0,
+        });
     }
 
     let Some(key) = merchant_key(&description, counterparty.as_deref()) else {
@@ -346,8 +359,9 @@ pub fn learn_from_correction(
         }
         Some((id, _, current_category)) => {
             if current_category != category_id {
+                // Repointed to an allowed category, so there is nothing left to review.
                 conn.execute(
-                    "UPDATE rules SET category_id = ?1 WHERE id = ?2",
+                    "UPDATE rules SET category_id = ?1, needs_review = 0 WHERE id = ?2",
                     params![category_id, id],
                 )?;
             }

@@ -32,6 +32,8 @@ use crate::money::{parse_amount, signed_from_indicator, DOT};
 pub const INITIAL_LOOKBACK_DAYS: i64 = 90;
 /// Later syncs start this many days before the last synced day.
 pub const OVERLAP_DAYS: i64 = 5;
+/// The window reaches back to the oldest live pending row, but never further than this.
+pub const MAX_PENDING_LOOKBACK_DAYS: i64 = INITIAL_LOOKBACK_DAYS;
 
 const AUTO_MIN_INTERVAL_HOURS: i64 = 6;
 const AUTO_MAX_PER_24H: i64 = 4;
@@ -235,7 +237,10 @@ pub fn prepare_sync(
 
 fn linked_accounts(conn: &Connection, today: NaiveDate) -> rusqlite::Result<Vec<AccountPlan>> {
     let mut stmt = conn.prepare(
-        "SELECT a.id, l.external_uid, s.last_synced_to
+        "SELECT a.id, l.external_uid, s.last_synced_to,
+                (SELECT min(COALESCE(t.booking_date, t.value_date)) FROM transactions t
+                  WHERE t.account_id = a.id AND t.status = 'pending' AND t.source = 'bank'
+                    AND t.stale_at IS NULL)
          FROM account_links l
          JOIN accounts a ON a.id = l.account_id
          LEFT JOIN account_sync_state s ON s.account_id = a.id
@@ -243,13 +248,22 @@ fn linked_accounts(conn: &Connection, today: NaiveDate) -> rusqlite::Result<Vec<
          ORDER BY a.id",
     )?;
     let rows = stmt.query_map([PROVIDER], |r| {
-        Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, Option<String>>(2)?))
+        Ok((
+            r.get::<_, i64>(0)?,
+            r.get::<_, String>(1)?,
+            r.get::<_, Option<String>>(2)?,
+            r.get::<_, Option<String>>(3)?,
+        ))
     })?;
     let mut plans = Vec::new();
     for row in rows {
-        let (account_id, uid, last) = row?;
-        let last = last.and_then(|d| NaiveDate::parse_from_str(&d, "%Y-%m-%d").ok());
-        let (date_from, date_to) = sync_window(last, today);
+        let (account_id, uid, last, oldest_pending) = row?;
+        let date = |d: Option<String>| d.and_then(|d| NaiveDate::parse_from_str(&d, "%Y-%m-%d").ok());
+        let (mut date_from, date_to) = sync_window(date(last), today);
+        if let Some(pending) = date(oldest_pending) {
+            let limit = today - Days::days(MAX_PENDING_LOOKBACK_DAYS);
+            date_from = date_from.min(pending.max(limit));
+        }
         plans.push(AccountPlan { account_id, uid: Sensitive::new(uid), date_from, date_to });
     }
     Ok(plans)
@@ -398,7 +412,6 @@ pub fn apply_account(
     reconcile_stale_pending(
         &db_tx,
         plan.account_id,
-        &plan.date_from.to_string(),
         &plan.date_to.to_string(),
         &report.seen_ids,
     )?;
@@ -421,6 +434,15 @@ pub fn apply_account(
                     balance.reference_date.map(|d| d.to_string()),
                     db_timestamp(now)
                 ],
+            )?;
+            // The latest balance of each day is kept for cash-flow history.
+            db_tx.execute(
+                "INSERT OR REPLACE INTO balance_history
+                     (account_id, snapshot_date, amount_cents, currency, balance_type,
+                      reference_date, fetched_at)
+                 SELECT account_id, ?2, amount_cents, currency, balance_type, reference_date, fetched_at
+                   FROM account_balances WHERE account_id = ?1",
+                params![plan.account_id, now.date_naive().to_string()],
             )?;
         }
     }

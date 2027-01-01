@@ -6,8 +6,9 @@
 //! - pending rows are included;
 //! - rows whose category has `kind = 'transfer'` are internal transfers and are
 //!   excluded from income, expense and category totals;
-//! - income is the sum of positive amounts, expense the absolute sum of negative
-//!   ones (the sign decides, not the category kind);
+//! - a positive amount in an expense category (a refund) reduces expense and is not
+//!   income; otherwise positive amounts are income and negative ones expense;
+//! - stale pending rows (dropped by the bank, kept for the owner's edits) count nowhere;
 //! - only the user's own accounts (`is_own = 1`) take part.
 //!
 //! Dates and "today" always come from the caller: nothing in here reads a clock.
@@ -43,9 +44,12 @@ pub use categories_admin::{
 };
 
 pub use dashboard::{dashboard, Dashboard};
-pub use edit::{set_category, set_notes, set_tags, unlink_transfer, SetCategoryResult};
+pub use edit::{
+    confirm_transfer, reject_transfer, set_category, set_notes, set_tags, transfer_suggestions,
+    unlink_transfer, SetCategoryResult, TransferSuggestion,
+};
 pub use rules_admin::{
-    apply_rules_uncategorized, delete_rule, list_rules, save_rule, test_rule, ApplyResult,
+    apply_rules_uncategorized, delete_rule, keep_rule, list_rules, save_rule, test_rule, ApplyResult,
     RuleInput, RuleRow, RuleTest, SaveRuleResult,
 };
 pub use transactions::{categories, list_transactions, tag_names, CategoryOption, TxFilter, TxPage};
@@ -53,6 +57,15 @@ pub use transactions::{categories, list_transactions, tag_names, CategoryOption,
 /// SQL expression for the effective date of a row aliased `t`.
 pub(crate) const EFFECTIVE_DATE: &str =
     "COALESCE(t.booking_date, t.value_date, substr(t.created_at, 1, 10))";
+
+/// Income of one row aliased `t` with its category `c`.
+pub(crate) const INCOME_CENTS: &str =
+    "CASE WHEN t.amount_cents > 0 AND COALESCE(c.kind, '') <> 'expense' THEN t.amount_cents ELSE 0 END";
+/// Expense of one row (positive; negative for a refund).
+pub(crate) const EXPENSE_CENTS: &str =
+    "CASE WHEN t.amount_cents < 0 OR COALESCE(c.kind, '') = 'expense' THEN -t.amount_cents ELSE 0 END";
+/// Condition that leaves stale pending rows out of totals.
+pub(crate) const COUNTED: &str = "t.stale_at IS NULL";
 
 pub const DEFAULT_LIMIT: i64 = 100;
 pub const MAX_LIMIT: i64 = 500;
@@ -121,5 +134,7 @@ pub struct TxRow {
     pub transfer_peer_id: Option<i64>,
     pub transfer_peer_account_name: Option<String>,
     pub notes: Option<String>,
+    /// A pending row the bank no longer reports; it is left out of every total.
+    pub stale: bool,
     pub tags: Vec<String>,
 }

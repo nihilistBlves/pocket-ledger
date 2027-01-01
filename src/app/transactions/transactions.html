@@ -65,6 +65,33 @@
   }
 </div>
 
+@if (suggestions().length) {
+  <section class="card card-flush review" aria-labelledby="h-sugg">
+    <div class="card-head">
+      <h2 class="title-sm" id="h-sugg">{{ t.suggestionsTitle }}</h2>
+      <span class="caption">{{ t.suggestionsCaption(suggestions().length) }}</span>
+    </div>
+    <p class="hint">{{ t.suggestionsNote }}</p>
+    <ul>
+      @for (s of suggestions().slice(0, 3); track s.out.id) {
+        <li>
+          <div class="grow">
+            @for (side of [s.out, s.incoming]; track side.id) {
+              <div class="side">
+                <span class="num muted">{{ fmt.date(side.date) }}</span>
+                <span class="num">{{ fmt.signed(side.amountCents) }}</span>
+                <span class="side-desc" [attr.title]="side.description">{{ side.accountName }} · {{ side.description }}</span>
+              </div>
+            }
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" [disabled]="saving()" (click)="confirmSuggestion(s)">{{ t.confirmTransfer }}</button>
+          <button type="button" class="btn btn-secondary btn-sm" [disabled]="saving()" (click)="rejectSuggestion(s)">{{ t.rejectTransfer }}</button>
+        </li>
+      }
+    </ul>
+  </section>
+}
+
 @if (error(); as err) {
   <div class="banner is-error" role="alert">
     <div class="banner-body">{{ l.loadError }} {{ err.message }}</div>
@@ -123,6 +150,7 @@
                   }
                   <span class="desc">{{ r.description }}</span>
                   @if (r.status === 'pending') { <span class="badge badge-honey">{{ l.pending }}</span> }
+                  @if (r.stale) { <span class="badge badge-linen">{{ t.stale }}</span> }
                   @if (subLine(r); as sub) { <span class="cp">{{ sub }}</span> }
                 </div>
               </td>
@@ -172,6 +200,7 @@
         <dt>{{ t.state }}</dt><dd>{{ row.status === 'pending' ? l.pending : l.booked }}</dd>
       </dl>
       <div class="stack">
+        @if (row.stale) { <p class="muted transfer-note">{{ t.staleNote }}</p> }
         @if (row.isTransfer) {
           <p class="muted transfer-note">{{ t.transferNote }}@if (row.transferPeerAccountName) { ({{ row.transferPeerAccountName }}) }</p>
         }
@@ -212,7 +241,7 @@
           <textarea class="input" id="d-note" maxlength="2000" [placeholder]="t.notePlaceholder" [value]="draftNotes()" (input)="draftNotes.set($any($event.target).value)"></textarea>
         </div>
         <label class="check">
-          <input type="checkbox" id="d-rule" [disabled]="row.isTransfer" [checked]="createRule()" (change)="createRule.set($any($event.target).checked)" />
+          <input type="checkbox" id="d-rule" [disabled]="!ruleAllowed()" [checked]="createRule()" (change)="createRule.set($any($event.target).checked)" />
           <span>{{ t.createRule }}<small id="d-rule-hint">{{ ruleHint() }}</small></span>
         </label>
         <div class="actions">

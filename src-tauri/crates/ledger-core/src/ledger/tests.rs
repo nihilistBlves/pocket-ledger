@@ -118,7 +118,7 @@ fn sample(f: &Fixture) {
     // Manual transfer category: neither income nor expense.
     tx(f, f.own_a, "2026-10-10", -50_000, "Mover a ahorro", Some("transfer.internal"));
     tx(f, f.own_b, "2026-10-10", 50_000, "Mover a ahorro", Some("transfer.internal"));
-    // A refund in an expense category counts as income (sign decides).
+    // A refund in an expense category reduces expense; it is not income.
     tx(f, f.own_a, "2026-10-12", 2_000, "Devolucion demo", Some("food.groceries"));
     // Outside the current day range (after 15 Oct).
     tx(f, f.own_a, "2026-10-20", -99_900, "Futuro demo", Some("shopping"));
@@ -137,8 +137,8 @@ fn totals_exclude_transfers_and_follow_the_sign() {
     let d = dashboard(&f.conn, "2026-10", "2026-10-15").unwrap();
     assert!(d.is_current_month);
     assert_eq!(d.through_day, Some(15));
-    assert_eq!(d.totals.income_cents, 250_000 + 2_000);
-    assert_eq!(d.totals.expense_cents, 12_000 + 3_050 + 8_000 + 500);
+    assert_eq!(d.totals.income_cents, 250_000);
+    assert_eq!(d.totals.expense_cents, 12_000 + 3_050 + 8_000 + 500 - 2_000);
     assert_eq!(d.totals.balance_cents, d.totals.income_cents - d.totals.expense_cents);
     // Previous: 1..15 Sep only.
     assert_eq!(d.previous.expense_cents, 15_000);
@@ -154,7 +154,7 @@ fn past_month_uses_the_whole_month() {
     let d = dashboard(&f.conn, "2026-10", "2026-11-20").unwrap();
     assert!(!d.is_current_month);
     assert_eq!(d.through_day, None);
-    assert_eq!(d.totals.expense_cents, 12_000 + 3_050 + 8_000 + 500 + 99_900);
+    assert_eq!(d.totals.expense_cents, 12_000 + 3_050 + 8_000 + 500 - 2_000 + 99_900);
     assert_eq!(d.previous.expense_cents, 85_000);
 }
 
@@ -194,10 +194,10 @@ fn categories_group_by_top_level_and_keep_uncategorized_apart() {
     let d = dashboard(&f.conn, "2026-10", "2026-10-15").unwrap();
     let got: Vec<(&str, i64, i64)> =
         d.categories.iter().map(|c| (c.name.as_str(), c.expense_cents, c.tx_count)).collect();
-    // Food = groceries 12_000 + cafes 3_050 (the refund is a positive amount and not a spend).
+    // Food = groceries 12_000 + cafes 3_050 - refund 2_000.
     assert_eq!(
         got,
-        vec![("Alimentación", 15_050, 2), ("Transporte", 8_000, 1), ("Sin categoría", 500, 1)]
+        vec![("Alimentación", 13_050, 3), ("Transporte", 8_000, 1), ("Sin categoría", 500, 1)]
     );
     assert_eq!(d.categories[0].key.as_deref(), Some("food"));
     assert_eq!(d.categories[2].category_id, None);
@@ -596,4 +596,170 @@ fn a_failed_mutation_rolls_back() {
     assert!(set_category(&f.conn, a, 9_999, false).is_err());
     let row = &rows_by_ids_for_test(&f, &[a, b])[0];
     assert_eq!((row.category_id, row.notes.as_deref()), (None, Some("antes")));
+}
+
+// Audit F1.
+#[test]
+fn marking_a_payment_as_transfer_or_uncategorized_learns_nothing() {
+    for key in ["transfer.internal", "uncategorized"] {
+        let mut f = fixture();
+        let target = category_id(&f.conn, key);
+        let first = tx(&f, f.own_a, "2026-03-01", -5_000, "BIZUM DE ANA DEMO", None);
+        crate::ledger::set_category(&f.conn, first, target, false).unwrap();
+        let account = f.own_a;
+        crate::ingest::ingest(
+            &mut f.conn,
+            account,
+            vec![booked("2026-03-10", -7_000, "BIZUM DE ANA DEMO")],
+            crate::model::TxSource::Bank,
+            crate::ingest::IngestOrigin::None,
+        )
+        .unwrap();
+        assert_eq!(count(&f.conn, "SELECT count(*) FROM rules"), 0, "{key}");
+        let d = dashboard(&f.conn, "2026-03", "2026-04-15").unwrap();
+        let expected = if key == "uncategorized" { 12_000 } else { 7_000 };
+        assert_eq!(d.totals.expense_cents, expected, "{key}");
+    }
+}
+
+// Audit F8.
+#[test]
+fn a_rule_to_a_transfer_or_system_category_is_refused() {
+    let f = fixture();
+    let row = tx(&f, f.own_a, "2026-03-01", -5_000, "COMPRA CAFETERIA LUNA", None);
+    for key in ["transfer.internal", "uncategorized"] {
+        let target = category_id(&f.conn, key);
+        assert!(matches!(
+            crate::ledger::set_category(&f.conn, row, target, true),
+            Err(LedgerError::InvalidInput(_))
+        ));
+    }
+    assert_eq!(
+        count(&f.conn, "SELECT count(*) FROM transactions WHERE category_id IS NOT NULL"),
+        0
+    );
+}
+
+/// A learned rule to "transfer", as the released app could create it.
+fn suspended_rule(f: &Fixture) -> (i64, i64) {
+    let transfer = category_id(&f.conn, "transfer.internal");
+    f.conn
+        .execute(
+            "INSERT INTO rules (pattern, category_id, origin, needs_review)
+             VALUES ('ANA DEMO', ?1, 'learned', 1)",
+            [transfer],
+        )
+        .unwrap();
+    let rule = f.conn.last_insert_rowid();
+    let hidden = tx(f, f.own_a, "2026-03-02", -3_000, "BIZUM DE ANA DEMO", None);
+    f.conn
+        .execute(
+            "UPDATE transactions SET category_id = ?1, category_source = 'learned', rule_id = ?2
+             WHERE id = ?3",
+            [transfer, rule, hidden],
+        )
+        .unwrap();
+    (rule, hidden)
+}
+
+#[test]
+fn a_suspended_rule_waits_for_the_owner() {
+    let f = fixture();
+    let (rule, _) = suspended_rule(&f);
+    let new = tx(&f, f.own_a, "2026-03-05", -4_000, "BIZUM DE ANA DEMO", None);
+    assert_eq!(crate::rules::categorize(&f.conn, &[new]).unwrap(), 0);
+    let listed = &crate::ledger::list_rules(&f.conn).unwrap()[0];
+    assert!(listed.needs_review);
+    assert_eq!(listed.affected_rows, 1);
+
+    assert_eq!(crate::ledger::keep_rule(&f.conn, rule).unwrap().recategorized, 1);
+    assert!(!crate::ledger::list_rules(&f.conn).unwrap()[0].needs_review);
+    let d = dashboard(&f.conn, "2026-03", "2026-04-15").unwrap();
+    assert_eq!(d.totals.expense_cents, 0);
+}
+
+#[test]
+fn deleting_a_suspended_rule_brings_its_rows_back_into_the_totals() {
+    let f = fixture();
+    let (rule, _) = suspended_rule(&f);
+    crate::ledger::delete_rule(&f.conn, rule).unwrap();
+    let d = dashboard(&f.conn, "2026-03", "2026-04-15").unwrap();
+    assert_eq!(d.totals.expense_cents, 3_000);
+}
+
+/// A manual rule to "transfer", as "crear regla" could store it in the released app:
+/// one row set by hand and one set by the rule.
+fn suspended_manual_rule(f: &Fixture) -> (i64, i64) {
+    let transfer = category_id(&f.conn, "transfer.internal");
+    f.conn
+        .execute(
+            "INSERT INTO rules (pattern, category_id, origin, needs_review)
+             VALUES ('ANA DEMO', ?1, 'manual', 1)",
+            [transfer],
+        )
+        .unwrap();
+    let rule = f.conn.last_insert_rowid();
+    let by_hand = tx(f, f.own_a, "2026-03-01", -1_000, "BIZUM DE ANA DEMO", Some("transfer.internal"));
+    let by_rule = tx(f, f.own_a, "2026-03-02", -3_000, "BIZUM DE ANA DEMO", None);
+    f.conn
+        .execute(
+            "UPDATE transactions SET category_id = ?1, category_source = 'rule', rule_id = ?2
+             WHERE id = ?3",
+            [transfer, rule, by_rule],
+        )
+        .unwrap();
+    (rule, by_hand)
+}
+
+#[test]
+fn deleting_a_suspended_manual_rule_brings_its_rows_back_into_the_totals() {
+    let f = fixture();
+    let (rule, by_hand) = suspended_manual_rule(&f);
+    assert_eq!(crate::ledger::list_rules(&f.conn).unwrap()[0].affected_rows, 1);
+    crate::ledger::delete_rule(&f.conn, rule).unwrap();
+    let d = dashboard(&f.conn, "2026-03", "2026-04-15").unwrap();
+    assert_eq!(d.totals.expense_cents, 3_000);
+    assert_eq!(
+        text_of(&f.conn, "SELECT category_source FROM transactions WHERE id = ?1", by_hand).as_deref(),
+        Some("manual")
+    );
+}
+
+#[test]
+fn editing_a_suspended_manual_rule_releases_its_rows() {
+    let f = fixture();
+    let (rule, _) = suspended_manual_rule(&f);
+    let input = crate::ledger::RuleInput {
+        pattern: "ANA DEMO".into(),
+        field: "any".into(),
+        match_type: "contains".into(),
+        account_id: None,
+        direction: "any".into(),
+        category_id: category_id(&f.conn, "leisure.going_out"),
+        priority: 0,
+    };
+    // Without "apply to existing", the released row still leaves the transfer category.
+    crate::ledger::save_rule(&f.conn, Some(rule), &input, false, "2026-03-31").unwrap();
+    let d = dashboard(&f.conn, "2026-03", "2026-04-15").unwrap();
+    assert_eq!(d.totals.expense_cents, 3_000);
+}
+
+// Audit F9.
+#[test]
+fn a_refund_reduces_expense_on_every_screen() {
+    let f = fixture();
+    tx(&f, f.own_a, "2026-03-01", 100_000, "Nomina demo", Some("income.salary"));
+    tx(&f, f.own_a, "2026-03-02", -8_000, "Tienda Demo", Some("shopping.clothing"));
+    tx(&f, f.own_a, "2026-03-03", 3_000, "Devolucion demo", Some("shopping.clothing"));
+    let clothing = category_id(&f.conn, "shopping.clothing");
+    crate::ledger::set_budget(&f.conn, clothing, "2026-03", 10_000).unwrap();
+
+    let d = dashboard(&f.conn, "2026-03", "2026-04-15").unwrap();
+    assert_eq!((d.totals.income_cents, d.totals.expense_cents), (100_000, 5_000));
+    assert_eq!(d.evolution.last().unwrap().totals, d.totals);
+    assert_eq!(d.categories[0].expense_cents, 5_000);
+    let page = list_transactions(&f.conn, &filter()).unwrap();
+    assert_eq!((page.summary.income_cents, page.summary.expense_cents), (100_000, 5_000));
+    let budgets = crate::ledger::budgets(&f.conn, "2026-03", "2026-04-15").unwrap();
+    assert_eq!(budgets.totals.spent_cents, 5_000);
 }

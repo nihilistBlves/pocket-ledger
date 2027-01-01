@@ -7,7 +7,10 @@ use rusqlite::{params_from_iter, Connection, Row};
 use serde::{Deserialize, Serialize};
 
 use super::period::parse_date;
-use super::{LedgerError, Result, TxRow, DEFAULT_LIMIT, EFFECTIVE_DATE, MAX_LIMIT, MAX_TEXT_CHARS};
+use super::{
+    LedgerError, Result, TxRow, COUNTED, DEFAULT_LIMIT, EFFECTIVE_DATE, EXPENSE_CENTS,
+    INCOME_CENTS, MAX_LIMIT, MAX_TEXT_CHARS,
+};
 use crate::normalize::normalize_text;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -83,7 +86,8 @@ pub(crate) const ROW_SELECT: &str = "SELECT t.id, t.account_id, a.name, t.status
      COALESCE(t.booking_date, t.value_date, substr(t.created_at, 1, 10)), \
      t.booking_date, t.value_date, t.amount_cents, t.currency, t.description, \
      t.counterparty, t.remittance, t.category_id, c.name, c.key, pc.id, pc.name, \
-     t.category_source, COALESCE(c.kind = 'transfer', 0), t.transfer_peer_id, pa.name, t.notes \
+     t.category_source, COALESCE(c.kind = 'transfer', 0), t.transfer_peer_id, pa.name, t.notes, \
+     t.stale_at IS NOT NULL \
      FROM transactions t \
      JOIN accounts a ON a.id = t.account_id \
      LEFT JOIN categories c ON c.id = t.category_id \
@@ -115,6 +119,7 @@ fn map_row(r: &Row<'_>) -> rusqlite::Result<TxRow> {
         transfer_peer_id: r.get(19)?,
         transfer_peer_account_name: r.get(20)?,
         notes: r.get(21)?,
+        stale: r.get(22)?,
         tags: Vec::new(),
     })
 }
@@ -287,10 +292,10 @@ pub fn list_transactions(conn: &Connection, filter: &TxFilter) -> Result<TxPage>
     let (total, income, expense, transfers, pending): (i64, i64, i64, i64, i64) = conn.query_row(
         &format!(
             "SELECT count(*),
-                    COALESCE(SUM(CASE WHEN COALESCE(c.kind, '') <> 'transfer' AND t.amount_cents > 0
-                                      THEN t.amount_cents END), 0),
-                    COALESCE(SUM(CASE WHEN COALESCE(c.kind, '') <> 'transfer' AND t.amount_cents < 0
-                                      THEN -t.amount_cents END), 0),
+                    COALESCE(SUM(CASE WHEN COALESCE(c.kind, '') <> 'transfer' AND {COUNTED}
+                                      THEN {INCOME_CENTS} END), 0),
+                    COALESCE(SUM(CASE WHEN COALESCE(c.kind, '') <> 'transfer' AND {COUNTED}
+                                      THEN {EXPENSE_CENTS} END), 0),
                     COALESCE(SUM(COALESCE(c.kind, '') = 'transfer'), 0),
                     COALESCE(SUM(t.status = 'pending'), 0)
              FROM transactions t

@@ -104,6 +104,8 @@ pub fn ingest_in(
 
     let mut report = IngestReport::default();
     let mut deduper = BatchDeduper::new(account_id);
+    // Former peers of transfers that a bank change broke.
+    let mut released: Vec<i64> = Vec::new();
 
     for (index, mut row) in rows.iter().cloned().enumerate() {
         if let Err(reason) = validate(&mut row) {
@@ -112,7 +114,16 @@ pub fn ingest_in(
             continue;
         }
         let decision = deduper.decide(db_tx, &row)?;
+        let peer_before = match decision.outcome {
+            DedupOutcome::Update(id) => transfer_peer(db_tx, id)?,
+            _ => None,
+        };
         let id = apply(db_tx, account_id, &row, &decision, &provenance)?;
+        if let Some(peer) = peer_before {
+            if transfer_peer(db_tx, id)?.is_none() {
+                released.push(peer);
+            }
+        }
         report.seen_ids.push(id);
         match decision.outcome {
             DedupOutcome::Insert => {
@@ -140,11 +151,12 @@ pub fn ingest_in(
     }
 
     // Transfers first, so that linked rows are skipped by the rules below.
-    let pairs = transfers::detect_internal_transfers(db_tx, &report.touched_ids)?;
+    let mut candidates = report.touched_ids.clone();
+    candidates.extend(released.iter().filter(|id| !report.touched_ids.contains(id)));
+    let pairs = transfers::detect_internal_transfers(db_tx, &candidates)?;
     report.transfers_matched = pairs.len();
     let linked: HashSet<i64> = pairs.iter().flat_map(|(a, b)| [*a, *b]).collect();
-    let remaining: Vec<i64> = report
-        .touched_ids
+    let remaining: Vec<i64> = candidates
         .iter()
         .copied()
         .filter(|id| !linked.contains(id))
@@ -153,6 +165,14 @@ pub fn ingest_in(
 
     update_counters(db_tx, origin, rows.len(), &report)?;
     Ok(report)
+}
+
+fn transfer_peer(conn: &Connection, id: i64) -> Result<Option<i64>> {
+    conn.query_row(
+        "SELECT transfer_peer_id FROM transactions WHERE id = ?1",
+        [id],
+        |r| r.get(0),
+    )
 }
 
 /// Adds this batch's numbers to the import batch or sync run row.

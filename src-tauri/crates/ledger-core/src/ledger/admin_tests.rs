@@ -1583,6 +1583,8 @@ fn unbudgeted_spend_and_uncategorized_cents() {
             ("Salidas", Some("Ocio"), 700),
             ("Ocio", None, 500),
             ("Comisiones", Some("Finanzas"), 300),
+            // Placed directly on a group whose subcategory has a budget.
+            ("Compras", None, 250),
             ("Regalos", Some("Compras"), 120)
         ]
     );
@@ -1618,4 +1620,20 @@ fn month_metadata() {
     assert_eq!((m.totals.count, m.totals.budget_cents), (0, 0));
     assert!(budgets(&f.conn, "2026-1", "2026-10-20").is_err());
     assert!(budgets(&f.conn, "2026-10", "bad").is_err());
+}
+
+// Audit F7.
+#[test]
+fn spend_on_a_group_shows_when_only_a_subcategory_has_a_budget() {
+    let f = fixture();
+    let food = category_id(&f.conn, "food");
+    let groceries = category_id(&f.conn, "food.groceries");
+    let row = raw_booked(&f.conn, f.own_a, "2026-03-01", -9_000, "COMPRA ALGO RARO");
+    crate::ledger::set_category(&f.conn, row, food, false).unwrap();
+    crate::ledger::set_budget(&f.conn, groceries, "2026-03", 20_000).unwrap();
+    let m = crate::ledger::budgets(&f.conn, "2026-03", "2026-04-15").unwrap();
+    assert_eq!(m.unbudgeted.len(), 1);
+    assert!(m.unbudgeted[0].group_only);
+    assert_eq!(m.unbudgeted[0].spent_cents, 9_000);
+    assert_eq!(m.totals.spent_cents, 0);
 }

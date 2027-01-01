@@ -70,6 +70,12 @@ fn tx(reference: Option<&str>, status: &str, ind: &str, amount: &str, date: Opti
     v
 }
 
+fn traspaso(reference: &str, ind: &str) -> Value {
+    let mut v = tx(Some(reference), "BOOK", ind, "50.00", Some("2026-11-10"));
+    v["remittance_information"] = json!(["Traspaso ficticio"]);
+    v
+}
+
 fn balance(kind: &str, amount: &str) -> Value {
     json!({
         "balance_amount": { "currency": "EUR", "amount": amount },
@@ -319,8 +325,8 @@ async fn stale_pending_rows_are_removed() {
 #[tokio::test]
 async fn internal_transfer_between_two_linked_accounts_is_detected() {
     let e = env(&[(FAKE_IBAN_A, FAKE_UID_A), (FAKE_IBAN_B, FAKE_UID_B)]).await;
-    mock_account(&e.f.server, FAKE_UID_A, vec![], vec![tx(Some("a1"), "BOOK", "DBIT", "50.00", Some("2026-11-10"))], None).await;
-    mock_account(&e.f.server, FAKE_UID_B, vec![], vec![tx(Some("b1"), "BOOK", "CRDT", "50.00", Some("2026-11-10"))], None).await;
+    mock_account(&e.f.server, FAKE_UID_A, vec![], vec![traspaso("a1", "DBIT")], None).await;
+    mock_account(&e.f.server, FAKE_UID_B, vec![], vec![traspaso("b1", "CRDT")], None).await;
     let s = e.run(SyncTrigger::Manual, now()).await.unwrap();
     assert_eq!((s.accounts, s.inserted, s.transfers_matched), (2, 2, 1));
     assert_eq!(e.int("SELECT count(*) FROM transactions WHERE transfer_peer_id IS NOT NULL"), 2);
@@ -549,4 +555,32 @@ fn summary_and_plan_debug_contain_counts_only() {
     for secret in [FAKE_UID_A, "secret-ref", "12.34", "Tienda Ficticia", "Pago ficticio"] {
         assert!(!shown.contains(secret), "leaked {secret}");
     }
+}
+
+// Audit F3.
+#[tokio::test]
+async fn the_window_starts_at_the_oldest_pending_row_within_a_limit() {
+    let e = env(&[(FAKE_IBAN_A, FAKE_UID_A)]).await;
+    let old = vec![tx(None, "PDNG", "DBIT", "9.99", Some("2026-10-01"))];
+    mock_account(&e.f.server, FAKE_UID_A, vec![], old, None).await;
+    e.run(SyncTrigger::Manual, now()).await.unwrap();
+
+    let plan = {
+        let mut conn = e.db.lock().unwrap();
+        prepare_sync(&mut conn, &e.store, SyncTrigger::Manual, day_later(1)).unwrap()
+    };
+    assert_eq!(plan.accounts[0].date_from.to_string(), "2026-10-01");
+}
+
+// Audit F10.
+#[tokio::test]
+async fn each_day_of_sync_keeps_its_balance() {
+    let e = env(&[(FAKE_IBAN_A, FAKE_UID_A)]).await;
+    mock_account(&e.f.server, FAKE_UID_A, vec![balance("CLAV", "100.00")], vec![], None).await;
+    e.run(SyncTrigger::Manual, now()).await.unwrap();
+    e.f.server.reset().await;
+    mock_account(&e.f.server, FAKE_UID_A, vec![balance("CLAV", "80.00")], vec![], None).await;
+    e.run(SyncTrigger::Manual, day_later(1)).await.unwrap();
+    assert_eq!(e.int("SELECT count(*) FROM balance_history"), 2);
+    assert_eq!(e.int("SELECT sum(amount_cents) FROM balance_history"), 18_000);
 }

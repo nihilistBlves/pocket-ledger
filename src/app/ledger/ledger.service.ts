@@ -14,6 +14,7 @@ import {
   SaveRuleResult,
   SetCategoryResult,
   TxFilter,
+  TransferSuggestion,
   TxPage,
   TxRow,
 } from './ledger.models';
@@ -71,6 +72,18 @@ export class LedgerService {
     return this.invoke<TxRow[]>('ledger_unlink_transfer', { txId });
   }
 
+  transferSuggestions(): Promise<TransferSuggestion[]> {
+    return this.invoke<TransferSuggestion[]>('ledger_transfer_suggestions');
+  }
+
+  confirmTransfer(outId: number, inId: number): Promise<TxRow[]> {
+    return this.invoke<TxRow[]>('ledger_confirm_transfer', { outId, inId });
+  }
+
+  rejectTransfer(outId: number, inId: number): Promise<void> {
+    return this.invoke<void>('ledger_reject_transfer', { outId, inId });
+  }
+
   // Categories
 
   categoryTree(month: string): Promise<CategoryNode[]> {
@@ -101,6 +114,10 @@ export class LedgerService {
 
   deleteRule(id: number): Promise<void> {
     return this.invoke<void>('ledger_delete_rule', { id });
+  }
+
+  keepRule(id: number): Promise<{ recategorized: number }> {
+    return this.invoke<{ recategorized: number }>('ledger_keep_rule', { id });
   }
 
   testRule(id: number | null, rule: RuleInput, today: string): Promise<RuleTest> {

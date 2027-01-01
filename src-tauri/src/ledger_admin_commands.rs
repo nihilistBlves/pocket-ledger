@@ -104,6 +104,12 @@ pub fn ledger_delete_rule(state: State<'_, AppState>, id: i64) -> Result<(), Com
 }
 
 #[tauri::command]
+pub fn ledger_keep_rule(state: State<'_, AppState>, id: i64) -> Result<ApplyResult, CommandError> {
+    let conn = lock(&state)?;
+    Ok(ledger::keep_rule(&conn, id)?)
+}
+
+#[tauri::command]
 pub fn ledger_test_rule(
     state: State<'_, AppState>,
     id: Option<i64>,

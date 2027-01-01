@@ -104,6 +104,8 @@ export class Rules {
 
   protected readonly today = computed(() => isoDate(this.now()));
   protected readonly accounts = computed(() => this.bank.overview()?.accounts ?? []);
+  protected readonly toReview = computed(() => this.rules().filter((r) => r.needsReview));
+
   protected readonly counts = computed(() => {
     const all = this.rules();
     return { all: all.length, manual: all.filter((r) => r.origin === 'manual').length, learned: all.filter((r) => r.origin === 'learned').length };
@@ -336,6 +338,22 @@ export class Rules {
       this.status.set({ kind: 'ok', text: this.t.deletedRule });
     } catch (e) {
       this.deleting.set(null);
+      this.status.set({ kind: 'error', text: this.errorText(e, this.t.errors.deleteConflict) });
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  // Rules waiting for review
+
+  protected async keep(r: RuleRow): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    try {
+      await this.ledger.keepRule(r.id);
+      await this.load();
+      this.status.set({ kind: 'ok', text: this.t.keptRule });
+    } catch (e) {
       this.status.set({ kind: 'error', text: this.errorText(e, this.t.errors.deleteConflict) });
     } finally {
       this.busy.set(false);

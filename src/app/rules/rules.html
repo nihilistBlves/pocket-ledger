@@ -11,6 +11,27 @@
 </header>
 <p class="intro">{{ t.intro }}</p>
 
+@if (toReview().length) {
+  <section class="card card-flush review" aria-labelledby="h-review">
+    <div class="card-head">
+      <h2 class="title-sm" id="h-review">{{ t.reviewTitle }}</h2>
+    </div>
+    <p class="hint">{{ t.reviewNote }}</p>
+    <ul>
+      @for (r of toReview(); track r.id) {
+        <li>
+          <div class="grow">
+            <span class="cond">{{ r.matchType === 'equals' ? t.equals : t.contains }} <q>{{ r.pattern }}</q> → {{ r.categoryName }}</span>
+            <span class="incl">{{ t.reviewRows(r.affectedRows) }}</span>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" [disabled]="busy()" (click)="keep(r)">{{ t.keepRule }}</button>
+          <button type="button" class="btn btn-secondary btn-sm btn-danger" [disabled]="busy()" (click)="askDelete(r)">{{ t.delete }}</button>
+        </li>
+      }
+    </ul>
+  </section>
+}
+
 <form class="filters" role="search" [attr.aria-label]="t.filtersLabel" (submit)="$event.preventDefault()">
   <div class="f-search">
     <label class="field-label" for="r-q">{{ t.search }}</label>
@@ -90,6 +111,7 @@
                 } @else {
                   <span class="badge badge-manual">{{ t.manual }}</span>
                 }
+                @if (r.needsReview) { <span class="badge badge-linen">{{ t.paused }}</span> }
                 <span class="incl">{{ priorityLabel(r.priority) }}</span>
               </td>
               <td class="r"><span class="num">{{ r.hits }}</span><span class="incl num">{{ r.lastHitAt ? fmt.date(r.lastHitAt) : t.never }}</span></td>
@@ -276,7 +298,7 @@
 @if (deleting(); as d) {
   <app-modal labelledBy="rdel-t" (dismiss)="closeDelete()">
     <h2 class="title-sm" id="rdel-t">{{ t.deleteTitle(d.pattern, d.categoryName) }}</h2>
-    <p class="panel-note">{{ t.deleteBody(d.hits) }}</p>
+    <p class="panel-note">{{ d.needsReview ? t.deleteReviewBody(d.affectedRows) : t.deleteBody(d.hits) }}</p>
     <div class="dialog-actions">
       <button type="button" class="btn btn-secondary" (click)="closeDelete()">{{ c.cancel }}</button>
       <button type="button" class="btn btn-secondary btn-danger" [disabled]="busy()" (click)="confirmDelete()">

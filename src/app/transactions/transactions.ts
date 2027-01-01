@@ -6,7 +6,7 @@ import { CommandError } from '../bank/bank.models';
 import { formatCents, formatDate, formatSignedCents, monthOf, monthRange } from '../core/format';
 import { STRINGS } from '../core/strings';
 import { NOW } from '../ledger/clock';
-import { CategoryOption, TxFilter, TxRow, TxSummary } from '../ledger/ledger.models';
+import { CategoryOption, TransferSuggestion, TxFilter, TxRow, TxSummary } from '../ledger/ledger.models';
 import { categoryColorClass } from '../ledger/colors';
 import { LedgerService } from '../ledger/ledger.service';
 import { MonthSelector } from '../ledger/month-selector';
@@ -86,6 +86,7 @@ export class Transactions {
   protected readonly categories = signal<CategoryOption[]>([]);
   protected readonly tagSuggestions = signal<string[]>([]);
   protected readonly status = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  protected readonly suggestions = signal<TransferSuggestion[]>([]);
   private requestId = 0;
 
   // Selection and draft of the detail panel
@@ -127,9 +128,17 @@ export class Transactions {
     const cat = this.draftCategory();
     return !!row && !row.isTransfer && cat !== null && cat !== row.categoryId;
   });
+  /** Rules can only point to income or expense categories. */
+  protected readonly ruleAllowed = computed(() => {
+    const row = this.selected();
+    if (!row || row.isTransfer) return false;
+    const id = this.draftCategory() ?? row.categoryId;
+    const kind = this.categories().find((c) => c.id === id)?.kind;
+    return kind !== 'transfer' && kind !== 'system';
+  });
   protected readonly ruleRequested = computed(() => {
     const row = this.selected();
-    return !!row && !row.isTransfer && this.createRule() && (this.draftCategory() ?? row.categoryId) !== null;
+    return !!row && this.ruleAllowed() && this.createRule() && (this.draftCategory() ?? row.categoryId) !== null;
   });
   protected readonly notesChanged = computed(() => {
     const row = this.selected();
@@ -146,7 +155,7 @@ export class Transactions {
   protected readonly ruleHint = computed(() => {
     const row = this.selected();
     if (!row) return '';
-    if (row.isTransfer) return this.t.ruleUnavailable;
+    if (!this.ruleAllowed()) return this.t.ruleUnavailable;
     const catId = this.draftCategory() ?? row.categoryId;
     const name = this.categories().find((c) => c.id === catId)?.name ?? row.categoryName ?? this.l.uncategorized;
     return this.t.ruleHint(row.counterparty ?? row.description, name);
@@ -171,7 +180,10 @@ export class Transactions {
     effect(() => {
       const filter = this.filter();
       this.ledger.syncTick();
-      untracked(() => void this.loadFirstPage(filter));
+      untracked(() => {
+        void this.loadFirstPage(filter);
+        void this.loadSuggestions();
+      });
     });
   }
 
@@ -205,6 +217,40 @@ export class Transactions {
     }
   }
 
+  private async loadSuggestions(): Promise<void> {
+    try {
+      this.suggestions.set((await this.ledger.transferSuggestions()) ?? []);
+    } catch {
+      // The list of movements still works without suggestions.
+      this.suggestions.set([]);
+    }
+  }
+
+  protected confirmSuggestion(s: TransferSuggestion): Promise<void> {
+    return this.answerSuggestion(() => this.ledger.confirmTransfer(s.out.id, s.incoming.id), this.t.confirmedTransfer);
+  }
+
+  protected rejectSuggestion(s: TransferSuggestion): Promise<void> {
+    return this.answerSuggestion(() => this.ledger.rejectTransfer(s.out.id, s.incoming.id), this.t.rejectedTransfer);
+  }
+
+  private async answerSuggestion(action: () => Promise<unknown>, done: string): Promise<void> {
+    if (this.saving()) return;
+    this.saving.set(true);
+    this.status.set(null);
+    try {
+      await action();
+      this.status.set({ kind: 'ok', text: done });
+    } catch (e) {
+      this.status.set({ kind: 'error', text: `${this.t.saveError} ${toCommandError(e).message}` });
+    } finally {
+      await this.refresh();
+      const row = this.selected();
+      if (row) this.resetDraft(row);
+      this.saving.set(false);
+    }
+  }
+
   protected async loadMore(): Promise<void> {
     if (this.loadingMore()) return;
     const id = this.requestId;
@@ -224,6 +270,7 @@ export class Transactions {
 
   /** Reloads what is on screen (rows and summary) after a mutation. */
   private refresh(): Promise<void> {
+    void this.loadSuggestions();
     return this.loadFirstPage(this.filter(), Math.min(500, Math.max(PAGE_SIZE, this.rows().length)));
   }
 

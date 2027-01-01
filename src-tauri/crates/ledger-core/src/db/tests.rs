@@ -63,12 +63,12 @@ fn migrations_apply_and_are_idempotent_on_reopen() {
     let path = dir.path().join("ledger.db");
 
     let conn = open(&path, &test_key()).unwrap();
-    assert_eq!(user_version(&conn), 4);
+    assert_eq!(user_version(&conn), 5);
     let categories = count(&conn, "SELECT count(*) FROM categories");
     drop(conn);
 
     let conn = open(&path, &test_key()).unwrap();
-    assert_eq!(user_version(&conn), 4);
+    assert_eq!(user_version(&conn), 5);
     assert_eq!(count(&conn, "SELECT count(*) FROM categories"), categories);
 }
 
@@ -332,4 +332,61 @@ fn import_batches_gain_undone_at_in_migration_4() {
         .query_row("SELECT undone_at FROM import_batches", [], |r| r.get(0))
         .unwrap();
     assert!(undone.is_none());
+}
+
+#[test]
+fn upgrade_from_version_4_keeps_data_and_flags_unsafe_rules() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("ledger.db");
+    let key = test_key();
+
+    // A database as the released app (schema 4) left it.
+    {
+        let mut conn = Connection::open(&path).unwrap();
+        apply_key(&conn, &key).unwrap();
+        migrations().to_version(&mut conn, 4).unwrap();
+        conn.execute_batch(
+            "INSERT INTO accounts (id, name) VALUES (1, 'Cuenta demo');
+             INSERT INTO rules (id, pattern, category_id, origin)
+               SELECT 1, 'ANA DEMO', id, 'learned' FROM categories WHERE key = 'transfer.internal';
+             INSERT INTO rules (id, pattern, category_id, origin)
+               SELECT 2, 'LUIS DEMO', id, 'learned' FROM categories WHERE key = 'uncategorized';
+             INSERT INTO rules (id, pattern, category_id, origin)
+               SELECT 3, 'CAFETERIA LUNA', id, 'learned' FROM categories WHERE key = 'food.cafes';
+             INSERT INTO rules (id, pattern, category_id, origin)
+               SELECT 4, 'AHORRO', id, 'manual' FROM categories WHERE key = 'transfer.internal';
+             INSERT INTO rules (id, pattern, category_id, origin)
+               SELECT 5, 'VARIOS', id, 'manual' FROM categories WHERE key = 'uncategorized';
+             INSERT INTO rules (id, pattern, category_id, origin)
+               SELECT 6, 'SUPERMERCADOS NORTE', id, 'manual' FROM categories WHERE key = 'food.groceries';
+             INSERT INTO transactions (id, account_id, status, booking_date, amount_cents,
+                                       description, fingerprint, source, notes)
+               VALUES (1, 1, 'booked', '2026-03-01', -5000, 'BIZUM DE ANA DEMO', 'a', 'bank', 'nota');
+             INSERT INTO account_balances (account_id, amount_cents, currency, balance_type,
+                                           reference_date, fetched_at)
+               VALUES (1, 123456, 'EUR', 'CLAV', '2026-03-01', '2026-03-02T08:00:00.000Z');",
+        )
+        .unwrap();
+    }
+
+    let conn = open(&path, &key).unwrap();
+    assert_eq!(user_version(&conn), 5);
+    assert_eq!(count(&conn, "SELECT count(*) FROM rules"), 6);
+    assert_eq!(
+        count(&conn, "SELECT sum(id) FROM rules WHERE needs_review = 1"),
+        1 + 2 + 4 + 5,
+        "every transfer/system rule, learned or manual, and no other"
+    );
+    assert_eq!(
+        count(&conn, "SELECT count(*) FROM transactions WHERE notes = 'nota' AND stale_at IS NULL"),
+        1
+    );
+    assert_eq!(
+        count(
+            &conn,
+            "SELECT amount_cents FROM balance_history WHERE snapshot_date = '2026-03-02'"
+        ),
+        123_456
+    );
+    assert_eq!(count(&conn, "SELECT count(*) FROM transfer_rejections"), 0);
 }
