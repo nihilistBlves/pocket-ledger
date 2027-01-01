@@ -5,7 +5,7 @@ import { formatCents, formatMonthLong } from '../core/format';
 import { STRINGS } from '../core/strings';
 import { AiPreview, AiService, AiStatus } from './ai.service';
 
-/** Micro-dollars as `0,01 US$`, rounded up so a small cost never shows as zero. */
+/** Micro-dollars as `0,01 USD`, rounded up so a small cost never shows as zero. */
 export function formatMicroUsd(microusd: number): string {
   return formatCents(Math.ceil(microusd / 10_000), 'USD');
 }

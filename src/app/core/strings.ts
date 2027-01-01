@@ -796,7 +796,7 @@ export const STRINGS = {
       spendLabel: 'Gasto del mes sobre el límite de parada',
       limits: (notice: string, stop: string) => `Aviso a los ${notice} y parada a los ${stop} al mes (mes natural, UTC).`,
       consoleLimit:
-        'El tope de 15 US$ se configura aparte, en la Console de Anthropic: la aplicación no puede ponerlo por ti.',
+        'El tope de 15 USD se configura aparte, en la Console de Anthropic: la aplicación no puede ponerlo por ti.',
       overNotice: 'Has pasado el aviso de gasto de este mes.',
       overStop: 'Límite alcanzado: la IA queda parada hasta el mes que viene.',
       keyChecks: 'Comprobaciones de clave',
