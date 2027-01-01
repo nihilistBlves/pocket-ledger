@@ -3,7 +3,7 @@
 //! across an `.await`, and every failure is mapped to a fixed [`CommandError`].
 
 use ledger_core::ledger::{self, Dashboard, SetCategoryResult, TxFilter, TxPage};
-use ledger_core::ledger::{CategoryOption, TxRow};
+use ledger_core::ledger::{CategoryOption, TransferSuggestion, TxRow};
 use rusqlite::Connection;
 use tauri::State;
 
@@ -80,4 +80,22 @@ pub fn ledger_set_tags(
 pub fn ledger_unlink_transfer(state: State<'_, AppState>, tx_id: i64) -> Result<Vec<TxRow>, CommandError> {
     let conn = lock(&state)?;
     Ok(ledger::unlink_transfer(&conn, tx_id)?)
+}
+
+#[tauri::command]
+pub fn ledger_transfer_suggestions(state: State<'_, AppState>) -> Result<Vec<TransferSuggestion>, CommandError> {
+    let conn = lock(&state)?;
+    Ok(ledger::transfer_suggestions(&conn)?)
+}
+
+#[tauri::command]
+pub fn ledger_confirm_transfer(state: State<'_, AppState>, out_id: i64, in_id: i64) -> Result<Vec<TxRow>, CommandError> {
+    let conn = lock(&state)?;
+    Ok(ledger::confirm_transfer(&conn, out_id, in_id)?)
+}
+
+#[tauri::command]
+pub fn ledger_reject_transfer(state: State<'_, AppState>, out_id: i64, in_id: i64) -> Result<(), CommandError> {
+    let conn = lock(&state)?;
+    Ok(ledger::reject_transfer(&conn, out_id, in_id)?)
 }
