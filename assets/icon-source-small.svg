@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img"><title>Pocket Ledger (16 to 32 px)</title>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b9dff"/><stop offset="1" stop-color="#0060d0"/></linearGradient>
+  </defs>
+  <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#tile)"/>
+  <g transform="translate(46 46) scale(1.64)">
+    <path fill="#fff" fill-rule="evenodd" d="M68 16H188A20 20 0 0 1 208 36V96.3A100 100 0 0 1 48 96.3V36A20 20 0 0 1 68 16Z M84 48H172V72H84Z"/>
+    <path fill="#fff" fill-opacity=".62" d="M32 116H35.3A124 124 0 0 0 220.7 116H224A12 12 0 0 1 236 128V184A56 56 0 0 1 180 240H76A56 56 0 0 1 20 184V128A12 12 0 0 1 32 116Z"/>
+  </g>
+</svg>

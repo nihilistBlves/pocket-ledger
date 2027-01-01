@@ -90,3 +90,10 @@ Values live in `src/styles/tokens.css`, each declared once with `light-dark()`. 
 - Clip cards with `overflow: clip`, not `hidden`, or sticky table headers stop working.
 - No blur inside blur: a nested `backdrop-filter` only sees its parent panel, costs GPU time and adds nothing.
 - No second accent colour, no coloured backdrop, no remote fonts, images or scripts (CSP, local-first).
+
+## 10. App icon
+
+A ledger slip with a debit and a credit entry, tucked into a glass pocket, on a blue tile.
+
+- `assets/icon-source.svg` is the master. `assets/icon-source-small.svg` is a simplified drawing with a single entry, used up to 32 px.
+- After changing either, run `node scripts/build-icons.mjs`. It writes `src-tauri/icons` and `public/favicon.ico`.

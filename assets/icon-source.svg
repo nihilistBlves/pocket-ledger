@@ -1,1 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect x="32" y="32" width="448" height="448" rx="96" fill="#f9a600"/><path d="M176 144h112a72 72 0 0 1 0 144H224v80h-48z M224 188v56h64a28 28 0 0 0 0-56z" fill="#261b07" fill-rule="evenodd"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img"><title>Pocket Ledger</title>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b9dff"/><stop offset="1" stop-color="#0060d0"/></linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".62"/><stop offset="1" stop-color="#fff" stop-opacity=".34"/></linearGradient>
+  </defs>
+  <rect x="24" y="24" width="464" height="464" rx="108" fill="url(#tile)"/>
+  <g transform="translate(82 82) scale(1.36)">
+    <path fill="#fff" fill-rule="evenodd" d="M76 20H180A20 20 0 0 1 200 40V105.4A100 100 0 0 1 56 105.4V40A20 20 0 0 1 76 20Z M80 48H136V64H80Z M120 80H176V96H120Z"/>
+    <path fill="url(#glass)" d="M36 116H44A116 116 0 0 0 212 116H220A12 12 0 0 1 232 128V180A56 56 0 0 1 176 236H80A56 56 0 0 1 24 180V128A12 12 0 0 1 36 116Z"/>
+  </g>
+</svg>
