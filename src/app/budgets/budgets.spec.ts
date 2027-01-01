@@ -91,15 +91,11 @@ describe('Budgets screen', () => {
     expect(kpi(el, 2)).toContain('≈ 5,72 € al día hasta fin de mes');
     expect(kpi(el, 3)).toContain('1 de 3');
     expect(kpi(el, 3)).toContain('23,40 € por encima');
-    const foot = text(el.querySelector('tfoot')!);
-    expect(foot).toContain('700,00 €');
-    expect(foot).toContain('619,95 €');
-    expect(foot).toContain('88,6 %');
   });
 
   it('renders the ok, warn and over states with pace marker and a text label', async () => {
     const { el } = await render();
-    const rows = Array.from(el.querySelectorAll('.bud tbody tr'));
+    const rows = Array.from(el.querySelectorAll('.bud > li'));
     expect(rows).toHaveLength(3);
     expect(prog(el, 0).classList.contains('is-over')).toBe(true);
     expect(prog(el, 1).classList.contains('is-warn')).toBe(true);
@@ -116,7 +112,7 @@ describe('Budgets screen', () => {
     expect((prog(el, 2).querySelector('.fill') as HTMLElement).style.width).toBe('78.11%');
     expect(prog(el, 0).querySelectorAll('.pace')).toHaveLength(1);
     expect((prog(el, 0).querySelector('.pace') as HTMLElement).style.left).toMatch(/^53.33/);
-    expect(rows[0].querySelector('.cat i')!.className).toBe('c8');
+    expect(rows[0].querySelector('.plate i')!.className).toBe('c8');
     expect(text(el.querySelector('.legend-pace')!)).toContain('53,3 % del mes');
   });
 

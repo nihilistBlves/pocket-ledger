@@ -1,33 +1,37 @@
-@if (appMode.state() === 'recovery') {
-  <app-recovery />
-} @else if (appMode.state() === 'ready') {
-  <div class="app">
-    <aside class="sidebar">
-      <p class="brand">{{ t.appName }}</p>
-      <nav [attr.aria-label]="t.shell.mainNavLabel">
-        <ul>
-          @for (item of navItems; track item.path) {
-            <li>
-              <a [routerLink]="item.path" routerLinkActive="active">
-                <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path [attr.d]="item.icon" /></svg>
-                {{ item.label }}
-              </a>
-            </li>
+<app-title-bar />
+<div class="scroller" #scroller>
+  @if (appMode.state() === 'recovery') {
+    <app-recovery />
+  } @else if (appMode.state() === 'ready') {
+    <main class="main" [class.has-subtabs]="section().children.length">
+      @if (section().children.length) {
+        <nav class="subtabs" [attr.aria-label]="t.shell.subNavLabel(section().label)">
+          @for (item of section().children; track item.path) {
+            <a [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page">{{ item.label }}</a>
           }
-        </ul>
-      </nav>
-      <p class="app-info">
-        @if (info(); as i) {
-          {{ t.shell.version }} <span class="num">{{ i.version }}</span>
-        } @else if (infoError()) {
-          {{ t.shell.appInfoUnavailable }}
-        } @else {
-          {{ t.shell.appInfoLoading }}
-        }
-      </p>
-    </aside>
-    <main class="main">
+        </nav>
+      }
       <router-outlet />
+      @if (section().path === '/ajustes') {
+        <p class="app-info">
+          {{ t.appName }} ·
+          @if (info(); as i) {
+            {{ t.shell.version }} <span class="num">{{ i.version }}</span>
+          } @else if (infoError()) {
+            {{ t.shell.appInfoUnavailable }}
+          } @else {
+            {{ t.shell.appInfoLoading }}
+          }
+        </p>
+      }
     </main>
-  </div>
-}
+    <nav class="tabbar" [attr.aria-label]="t.shell.mainNavLabel">
+      @for (item of sections; track item.path) {
+        <a [routerLink]="item.path" [class.active]="item === section()" [attr.aria-current]="item === section() ? 'true' : null">
+          <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path [attr.d]="item.icon" /></svg>
+          <span>{{ item.label }}</span>
+        </a>
+      }
+    </nav>
+  }
+</div>

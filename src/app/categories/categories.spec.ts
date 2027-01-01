@@ -70,7 +70,7 @@ describe('Categories screen', () => {
   it('renders the groups collapsed with kind, counts, amounts and system locks', async () => {
     const { el } = await render();
     expect(backend.of('ledger_category_tree')[0].args).toEqual({ month: '2026-11' });
-    expect(trs(el).map((r) => r.querySelector('.cat')!.textContent!.trim())).toEqual([
+    expect(trs(el).map((r) => r.querySelector('.name')!.textContent!.trim())).toEqual([
       'Alimentación', 'Ingresos', 'Ocio', 'Transferencias internas', 'Sin categoría',
     ]);
     expect(text(rowOf(el, 'Alimentación'))).toContain('2 subcategorías');
@@ -90,7 +90,7 @@ describe('Categories screen', () => {
     const { fixture, el } = await render();
     byLabel(el, 'Desplegar Alimentación').click();
     await settle(fixture);
-    const dot = (name: string) => rowOf(el, name).querySelector('.cat i')!.className;
+    const dot = (name: string) => rowOf(el, name).querySelector('.plate i')!.className;
     expect(dot('Alimentación')).toBe('c1');
     expect(dot('Supermercado')).toBe('c7');
     expect(dot('Cafeterías')).toBe('c1');
@@ -179,7 +179,7 @@ describe('Categories screen', () => {
     expect(text(el.querySelector('#del-why')!)).toBe('Alimentación tiene 2 subcategorías. Muévelas o elimínalas primero.');
     del.click();
     await settle(fixture);
-    expect(el.querySelector('[role="dialog"]')).toBeNull();
+    expect(el.querySelector('.dialog:not(.sheet)')).toBeNull();
   });
 
   it('deletes through the dialog, defaulting to the parent group', async () => {
@@ -190,7 +190,7 @@ describe('Categories screen', () => {
     await settle(fixture);
     button(el, 'Eliminar…').click();
     await settle(fixture);
-    const dlg = el.querySelector('[role="dialog"]') as HTMLElement;
+    const dlg = el.querySelector('.dialog:not(.sheet)') as HTMLElement;
     expect(text(dlg)).toContain('Eliminar «Cafeterías»');
     expect(text(dlg)).toContain('Tiene 164 movimientos y 2 reglas');
     expect((dlg.querySelector('#dlg-to') as HTMLSelectElement).value).toBe('1');
@@ -201,7 +201,7 @@ describe('Categories screen', () => {
     button(dlg, 'Eliminar y mover 164 movimientos').click();
     await settle(fixture);
     expect(backend.of('ledger_delete_category')[0].args).toEqual({ id: 3, moveTo: 1, deleteRules: true });
-    expect(el.querySelector('[role="dialog"]')).toBeNull();
+    expect(el.querySelector('.dialog:not(.sheet)')).toBeNull();
     expect(text(el.querySelector('.status-line')!)).toContain('«Cafeterías» eliminada.');
     expect(el.querySelector('.panel')).toBeNull();
   });
@@ -214,7 +214,7 @@ describe('Categories screen', () => {
     await settle(fixture);
     button(el, 'Eliminar…').click();
     await settle(fixture);
-    const dlg = el.querySelector('[role="dialog"]') as HTMLElement;
+    const dlg = el.querySelector('.dialog:not(.sheet)') as HTMLElement;
     setSelect(dlg, '#dlg-to', '7');
     await settle(fixture);
     expect((dlg.querySelectorAll('input[name="dlg-r"]')[0] as HTMLInputElement).disabled).toBe(true);
@@ -233,10 +233,10 @@ describe('Categories screen', () => {
     await settle(fixture);
     button(el, 'Eliminar…').click();
     await settle(fixture);
-    expect(text(el.querySelector('[role="dialog"]')!)).toContain('Su presupuesto de este mes también se quitará.');
-    el.querySelector('.backdrop')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(text(el.querySelector('.dialog:not(.sheet)')!)).toContain('Su presupuesto de este mes también se quitará.');
+    el.querySelector('.backdrop:not(.is-sheet)')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await settle(fixture);
-    expect(el.querySelector('[role="dialog"]')).toBeNull();
+    expect(el.querySelector('.dialog:not(.sheet)')).toBeNull();
     expect(backend.of('ledger_delete_category')).toHaveLength(0);
   });
 
@@ -244,7 +244,7 @@ describe('Categories screen', () => {
     const { fixture, el } = await render();
     button(el, 'Nuevo grupo').click();
     await settle(fixture);
-    let dlg = el.querySelector('[role="dialog"]') as HTMLElement;
+    let dlg = el.querySelector('.dialog:not(.sheet)') as HTMLElement;
     setInput(dlg, '#n-name', 'Mascotas');
     (dlg.querySelectorAll('input[name="nkind"]')[1] as HTMLInputElement).click();
     await settle(fixture);
@@ -254,7 +254,7 @@ describe('Categories screen', () => {
 
     byLabel(el, 'Añadir subcategoría a Ocio').click();
     await settle(fixture);
-    dlg = el.querySelector('[role="dialog"]') as HTMLElement;
+    dlg = el.querySelector('.dialog:not(.sheet)') as HTMLElement;
     expect(text(dlg)).toContain('Nueva subcategoría de Ocio');
     expect(dlg.querySelector('input[name="nkind"]')).toBeNull();
     setInput(dlg, '#n-name', 'Cine');

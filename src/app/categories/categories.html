@@ -7,7 +7,6 @@
     </button>
   </div>
 </header>
-<p class="intro">{{ t.intro }}</p>
 
 <div class="status-line" role="status" aria-live="polite">
   @if (status(); as s) {
@@ -22,182 +21,162 @@
   </div>
 }
 
-<div class="split" [class.no-panel]="!selected()">
-  <section class="card card-flush" aria-labelledby="h-tree" [attr.aria-busy]="loading()">
-    <div class="card-head">
-      <h2 class="title-sm" id="h-tree">{{ t.treeTitle }}</h2>
-      <span class="caption">{{ caption() }}</span>
-    </div>
-    @if (rows().length === 0 && !loading()) {
-      <p class="empty">{{ t.empty }}</p>
-    } @else {
-      <table class="tbl tree">
-        <thead>
-          <tr>
-            <th scope="col">{{ t.colCategory }}</th>
-            <th scope="col" class="col-kind">{{ t.colKind }}</th>
-            <th scope="col" class="r col-n">{{ t.colTx }}</th>
-            <th scope="col" class="r col-amt">{{ t.colAmount(monthShort()) }}</th>
-            <th scope="col" class="r col-n">{{ t.colRules }}</th>
-            <th scope="col" class="col-act"><span class="sr-only">{{ t.colActions }}</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (n of rows(); track n.id) {
-            <tr
-              tabindex="0"
-              [class.grp]="n.parentId === null"
-              [class.sub]="n.parentId !== null"
-              [class.is-system]="n.isSystem"
-              [class.is-selected]="n.id === selectedId()"
-              [attr.aria-current]="n.id === selectedId() ? 'true' : null"
-              (click)="select(n)"
-              (keydown)="onRowKey($event, n)"
-            >
-              <td>
-                @if (n.parentId === null) {
-                  @if (n.childCount > 0) {
-                    <button type="button" class="twisty" [attr.aria-expanded]="isExpanded(n)" [attr.aria-label]="isExpanded(n) ? t.collapse(n.name) : t.expand(n.name)" (click)="$event.stopPropagation(); toggle(n)">
-                      <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16">
-                        @if (isExpanded(n)) { <path d="M4 6l4 4 4-4" /> } @else { <path d="M6 3l5 5-5 5" /> }
-                      </svg>
-                    </button>
-                  } @else {
-                    <span class="twisty" aria-hidden="true"></span>
+<section class="card card-flush" aria-labelledby="h-tree" [attr.aria-busy]="loading()">
+  <div class="card-head">
+    <h2 class="title-sm" id="h-tree">{{ t.treeTitle }}</h2>
+    <span class="caption">{{ caption() }}</span>
+  </div>
+  @if (rows().length === 0 && !loading()) {
+    <p class="empty">{{ t.empty }}</p>
+  } @else {
+    <table class="list tree">
+      <thead>
+        <tr><th scope="col">{{ t.colCategory }}</th><th scope="col">{{ t.colAmount(monthShort()) }}</th><th scope="col">{{ t.colActions }}</th></tr>
+      </thead>
+      <tbody>
+        @for (n of rows(); track n.id) {
+          <tr
+            class="row"
+            tabindex="0"
+            aria-haspopup="dialog"
+            [class.sub]="n.parentId !== null"
+            [class.is-selected]="n.id === selectedId()"
+            (click)="select(n)"
+            (keydown)="onRowKey($event, n)"
+          >
+            <td class="r-main">
+              <span class="plate" aria-hidden="true"><i [class]="colorOf(n)"></i><b>{{ n.kind === 'transfer' ? '⇄' : n.name.charAt(0) }}</b></span>
+              <div class="r-body">
+                <div class="r-title">
+                  <span class="name">{{ n.name }}</span>
+                  @if (n.isSystem) {
+                    <svg class="icon lock" role="img" [attr.aria-label]="c.systemCategory" focusable="false" viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5" /><path d="M5.5 7V5a2.5 2.5 0 015 0v2" /></svg>
                   }
-                }
-                <span class="cat"><i [class]="colorOf(n)"></i>{{ n.name }}</span>
-                @if (n.isSystem) {
-                  <svg class="icon lock" role="img" [attr.aria-label]="c.systemCategory" focusable="false" viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5" /><path d="M5.5 7V5a2.5 2.5 0 015 0v2" /></svg>
-                } @else if (n.parentId === null && !isExpanded(n)) {
-                  <span class="cp">{{ t.subCount(n.childCount) }}</span>
-                } @else if (n.parentId !== null && n.color) {
-                  <span class="cp">{{ t.ownColor }}</span>
-                }
-              </td>
-              <td>{{ kindLabel(n) }}</td>
-              <td class="r num" [class.muted]="n.monthTxCount === 0">{{ n.monthTxCount }}</td>
-              <td class="r num" [class.muted]="n.monthTxCount === 0" [class.amt-pos]="n.kind === 'income' && n.monthTxCount > 0" [class.amt-muted]="n.kind === 'transfer'">{{ amountText(n) }}</td>
-              <td class="r num">{{ n.ruleCount }}</td>
-              <td class="r">
-                @if (n.parentId === null && !n.isSystem) {
-                  <span class="row-act">
-                    <button type="button" class="btn-icon" [attr.aria-label]="t.addSub(n.name)" (click)="$event.stopPropagation(); openCreate(n)">
-                      <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" /></svg>
-                    </button>
-                  </span>
-                }
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-      <div class="foot-note">{{ t.keyboardHint }}</div>
-    }
-  </section>
-
-  @if (selected(); as sel) {
-    <aside class="card panel" aria-labelledby="p-title">
-      @if (sel.isSystem) {
-        <span class="caption">{{ t.systemCaption }}</span>
-      } @else if (selectedParent(); as parent) {
-        <span class="caption">{{ t.subOf(parent.name) }}</span>
-      } @else {
-        <span class="caption">{{ t.groupCaption }}</span>
-      }
-      <div class="p-head">
-        <h2 class="detail-title" id="p-title">{{ sel.name }}
-          @if (sel.isSystem) {
-            <svg class="icon lock" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5" /><path d="M5.5 7V5a2.5 2.5 0 015 0v2" /></svg>
-          }
-        </h2>
-        <button type="button" class="btn-icon" [attr.aria-label]="t.closePanel" (click)="closePanel()">
-          <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-        </button>
-      </div>
-
-      @if (sel.isSystem) {
-        <p class="panel-note p-sys">{{ t.systemNote }}</p>
-        <div class="banner p-sys">
-          <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5" /><path d="M5.5 7V5a2.5 2.5 0 015 0v2" /></svg>
-          <div class="banner-body">{{ t.systemLocked }}</div>
-        </div>
-      }
-
-      <div class="stack p-stack">
-        @if (!sel.isSystem) {
-          <div>
-            <label class="field-label" for="c-name">{{ t.name }}</label>
-            <input class="input" id="c-name" type="text" [attr.maxlength]="maxName" [value]="draftName()" (input)="draftName.set($any($event.target).value)" />
-          </div>
-          @if (sel.parentId !== null) {
-            <div>
-              <label class="field-label" for="c-parent">{{ t.group }}</label>
-              <span class="select">
-                <select id="c-parent" (change)="draftParent.set(+$any($event.target).value)">
-                  @for (g of parentOptions(); track g.id) {
-                    <option [value]="g.id" [selected]="g.id === draftParent()">{{ g.name }}</option>
-                  }
-                </select>
-                <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" /></svg>
-              </span>
-              <p class="hint">{{ t.groupHint }}</p>
-            </div>
-          }
-        }
-
-        <fieldset class="plain">
-          <legend class="field-label">{{ t.color }}</legend>
-          <div class="swatches">
-            <button type="button" class="swatch swatch-inherit" [attr.aria-pressed]="draftColor() === null" (click)="pickColor(null)">
-              <i [class]="sel.parentId !== null ? groupSwatchClass() : ''"></i>{{ sel.parentId !== null ? t.fromGroup : t.byDefault }}
-            </button>
-            @for (p of palette; track p.token) {
-              <button type="button" class="swatch" [attr.aria-pressed]="draftColor() === p.token" [attr.aria-label]="p.label" (click)="pickColor(p.token)">
-                <i [class]="fmt.colorClass(p.token)"></i>
-              </button>
-            }
-          </div>
-          <p class="hint">{{ t.colorHint }}</p>
-        </fieldset>
-
-        <div class="panel-section">
-          <dl class="dl">
-            <dt>{{ t.txLabel }}</dt><dd class="num">{{ t.usageTx(sel.totalTxCount, sel.monthTxCount) }}</dd>
-            <dt>{{ t.rulesLabel }}</dt>
-            <dd>
-              @if (sel.ruleCount > 0) { <a class="link" routerLink="/reglas">{{ t.rulesLink(sel.ruleCount) }}</a> } @else { {{ t.noRules }} }
-            </dd>
-            <dt>{{ t.budgetLabel }}</dt>
-            <dd>
-              @switch (sel.budget) {
-                @case ('own') { {{ t.budgetOwn }} }
-                @case ('group') { {{ t.budgetGroup(selectedParent()?.name ?? '') }} }
-                @case ('children') { {{ t.budgetChildren }} }
-                @default { {{ t.budgetNone }} }
+                </div>
+                <div class="r-sub">{{ kindLabel(n) }} · {{ t.monthCount(n.monthTxCount) }}@if (n.parentId === null && n.childCount > 0) { · {{ t.subCount(n.childCount) }} }@if (n.ruleCount > 0) { · {{ t.rulesLink(n.ruleCount) }} }</div>
+              </div>
+            </td>
+            <td class="r-end num" [class.amt-pos]="n.kind === 'income' && n.monthTxCount > 0" [class.amt-muted]="n.kind === 'transfer' || n.monthTxCount === 0">{{ amountText(n) }}</td>
+            <td class="r-act">
+              @if (n.parentId === null && !n.isSystem) {
+                <button type="button" class="btn-icon" [attr.aria-label]="t.addSub(n.name)" (click)="$event.stopPropagation(); openCreate(n)">
+                  <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" /></svg>
+                </button>
               }
-            </dd>
-          </dl>
-        </div>
+              @if (n.parentId === null && n.childCount > 0) {
+                <button type="button" class="btn-icon twisty" [attr.aria-expanded]="isExpanded(n)" [attr.aria-label]="isExpanded(n) ? t.collapse(n.name) : t.expand(n.name)" (click)="$event.stopPropagation(); toggle(n)">
+                  <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" /></svg>
+                </button>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</section>
 
-        <div class="actions">
-          <button type="button" class="btn btn-primary" [disabled]="!dirty() || saving()" (click)="save()">{{ t.save }}</button>
-          @if (dirty()) {
-            <button type="button" class="btn btn-secondary" [disabled]="saving()" (click)="discard()">{{ t.discard }}</button>
-          }
-          @if (!sel.isSystem) {
-            <button type="button" class="btn btn-secondary btn-danger" [class.is-blocked]="deleteBlocked(sel)" [attr.aria-disabled]="deleteBlocked(sel) ? 'true' : null" [attr.aria-describedby]="deleteBlocked(sel) ? 'del-why' : null" (click)="openDelete(sel)">
-              <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M5 4.5l.5 8h5l.5-8" /></svg>{{ t.delete }}
+@if (selected(); as sel) {
+  <app-modal sheet class="panel" labelledBy="p-title" (dismiss)="dismissPanel()">
+    @if (sel.isSystem) {
+      <span class="caption">{{ t.systemCaption }}</span>
+    } @else if (selectedParent(); as parent) {
+      <span class="caption">{{ t.subOf(parent.name) }}</span>
+    } @else {
+      <span class="caption">{{ t.groupCaption }}</span>
+    }
+    <div class="p-head">
+      <h2 class="detail-title" id="p-title">{{ sel.name }}
+        @if (sel.isSystem) {
+          <svg class="icon lock" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5" /><path d="M5.5 7V5a2.5 2.5 0 015 0v2" /></svg>
+        }
+      </h2>
+      <button type="button" class="btn-icon" [attr.aria-label]="t.closePanel" (click)="closePanel()">
+        <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+      </button>
+    </div>
+
+    @if (sel.isSystem) {
+      <p class="panel-note p-sys">{{ t.systemNote }}</p>
+      <div class="banner p-sys">
+        <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5" /><path d="M5.5 7V5a2.5 2.5 0 015 0v2" /></svg>
+        <div class="banner-body">{{ t.systemLocked }}</div>
+      </div>
+    }
+
+    <div class="stack p-stack">
+      @if (!sel.isSystem) {
+        <div>
+          <label class="field-label" for="c-name">{{ t.name }}</label>
+          <input class="input" id="c-name" type="text" [attr.maxlength]="maxName" [value]="draftName()" (input)="draftName.set($any($event.target).value)" />
+        </div>
+        @if (sel.parentId !== null) {
+          <div>
+            <label class="field-label" for="c-parent">{{ t.group }}</label>
+            <span class="select">
+              <select id="c-parent" (change)="draftParent.set(+$any($event.target).value)">
+                @for (g of parentOptions(); track g.id) {
+                  <option [value]="g.id" [selected]="g.id === draftParent()">{{ g.name }}</option>
+                }
+              </select>
+              <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" /></svg>
+            </span>
+            <p class="hint">{{ t.groupHint }}</p>
+          </div>
+        }
+      }
+
+      <fieldset class="plain">
+        <legend class="field-label">{{ t.color }}</legend>
+        <div class="swatches">
+          <button type="button" class="swatch swatch-inherit" [attr.aria-pressed]="draftColor() === null" (click)="pickColor(null)">
+            <i [class]="sel.parentId !== null ? groupSwatchClass() : ''"></i>{{ sel.parentId !== null ? t.fromGroup : t.byDefault }}
+          </button>
+          @for (p of palette; track p.token) {
+            <button type="button" class="swatch" [attr.aria-pressed]="draftColor() === p.token" [attr.aria-label]="p.label" (click)="pickColor(p.token)">
+              <i [class]="fmt.colorClass(p.token)"></i>
             </button>
           }
         </div>
-        @if (!sel.isSystem && deleteBlocked(sel)) {
-          <p class="hint del-why" id="del-why">{{ t.deleteBlocked(sel.name, sel.childCount) }}</p>
+        <p class="hint">{{ t.colorHint }}</p>
+      </fieldset>
+
+      <div class="panel-section">
+        <dl class="dl">
+          <dt>{{ t.txLabel }}</dt><dd class="num">{{ t.usageTx(sel.totalTxCount, sel.monthTxCount) }}</dd>
+          <dt>{{ t.rulesLabel }}</dt>
+          <dd>
+            @if (sel.ruleCount > 0) { <a class="link" routerLink="/reglas">{{ t.rulesLink(sel.ruleCount) }}</a> } @else { {{ t.noRules }} }
+          </dd>
+          <dt>{{ t.budgetLabel }}</dt>
+          <dd>
+            @switch (sel.budget) {
+              @case ('own') { {{ t.budgetOwn }} }
+              @case ('group') { {{ t.budgetGroup(selectedParent()?.name ?? '') }} }
+              @case ('children') { {{ t.budgetChildren }} }
+              @default { {{ t.budgetNone }} }
+            }
+          </dd>
+        </dl>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn btn-primary" [disabled]="!dirty() || saving()" (click)="save()">{{ t.save }}</button>
+        @if (dirty()) {
+          <button type="button" class="btn btn-secondary" [disabled]="saving()" (click)="discard()">{{ t.discard }}</button>
+        }
+        @if (!sel.isSystem) {
+          <button type="button" class="btn btn-secondary btn-danger" [class.is-blocked]="deleteBlocked(sel)" [attr.aria-disabled]="deleteBlocked(sel) ? 'true' : null" [attr.aria-describedby]="deleteBlocked(sel) ? 'del-why' : null" (click)="openDelete(sel)">
+            <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M5 4.5l.5 8h5l.5-8" /></svg>{{ t.delete }}
+          </button>
         }
       </div>
-    </aside>
-  }
-</div>
+      @if (!sel.isSystem && deleteBlocked(sel)) {
+        <p class="hint del-why" id="del-why">{{ t.deleteBlocked(sel.name, sel.childCount) }}</p>
+      }
+    </div>
+  </app-modal>
+}
 
 @if (createTarget(); as target) {
   <app-modal labelledBy="create-t" (dismiss)="closeCreate()">
@@ -265,3 +244,5 @@
     </div>
   </app-modal>
 }
+
+<p class="intro page-note">{{ t.intro }}</p>

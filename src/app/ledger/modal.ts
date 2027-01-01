@@ -1,18 +1,19 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, booleanAttribute, input, output } from '@angular/core';
 
 /**
  * Modal dialog shell: backdrop, focus trap (focus returns to the opener on close) and Escape to dismiss.
- * Content is projected; the caller provides the heading with the id given in `labelledBy`.
+ * `sheet` is the taller variant that holds the detail of a list row. Content is projected; the caller provides the heading with the id given in `labelledBy`.
  */
 @Component({
   selector: 'app-modal',
   imports: [CdkTrapFocus],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="backdrop" (mousedown)="onBackdrop($event)" (keydown.escape)="dismiss.emit()">
+    <div class="backdrop" [class.is-sheet]="sheet()" (mousedown)="onBackdrop($event)" (keydown.escape)="dismiss.emit()">
       <div
         class="dialog"
+        [class.sheet]="sheet()"
         role="dialog"
         aria-modal="true"
         tabindex="-1"
@@ -27,6 +28,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 })
 export class Modal {
   readonly labelledBy = input.required<string>();
+  readonly sheet = input(false, { transform: booleanAttribute });
   readonly dismiss = output<void>();
 
   protected onBackdrop(event: MouseEvent): void {

@@ -1,27 +1,39 @@
 :host { display: contents; }
 .card { gap: 0; }
-.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0; }
-.kpi { padding: 20px; min-width: 0; }
+.month-row { display: flex; justify-content: center; margin-bottom: -4px; }
+/* What is left leads, centred */
+.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 28px 12px 16px; text-align: center; }
+.kpi { padding: 12px 8px; min-width: 0; }
 .kpi + .kpi { border-left: 1px solid var(--border); }
+.kpis .kpi:nth-child(3) { order: -1; grid-column: 1 / -1; padding-bottom: 28px; border: 0; }
 .kpi-label { font-size: 13px; color: var(--text-muted); }
-.kpi-value { margin-top: 8px; font-size: 24px; font-weight: 600; line-height: 1.13; letter-spacing: -0.31px; color: var(--text); }
+.kpi-value { margin-top: 6px; font-size: 20px; font-weight: 600; line-height: 1.13; letter-spacing: -0.31px; color: var(--text); }
+.kpi-value.amt-neg { color: var(--negative); }
+.kpi:nth-child(3) .kpi-label { font-size: 15px; }
+.kpi:nth-child(3) .kpi-value { font-size: 48px; letter-spacing: -1.4px; }
 .kpi-value .of { font-size: 16px; font-weight: 400; color: var(--text-muted); }
-.kpi-delta { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 12px; color: var(--text-muted); }
+.kpi-delta { margin-top: 6px; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; font-size: 12px; color: var(--text-muted); }
 .delta { display: inline-flex; align-items: center; gap: 4px; font-weight: 500; }
 .delta.bad { color: var(--negative); }
 .legend-pace { display: inline-flex; align-items: center; gap: 6px; }
 .legend-pace i { width: 2px; height: 12px; background: var(--text); border-radius: 1px; }
-.col-b { width: 120px; } .col-s { width: 112px; } .col-a { width: 168px; } .col-p { width: 280px; } .col-act { width: 68px; }
-.col-avg { width: 132px; } .col-add { width: 140px; }
-.tbl td { white-space: normal; }
-.prog { display: flex; align-items: center; gap: 10px; }
-.prog .track { position: relative; flex: 1; height: 8px; border-radius: 999px; background: var(--surface-sunken); border: 1px solid var(--border); }
+.sec-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin: 4px 8px 12px; }
+.sec-head .caption { color: var(--text-body); } /* sits on the bare backdrop */
+.bud { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.b-head { display: flex; align-items: center; gap: 12px; }
+.b-head .btn-icon { margin-right: -8px; }
+.b-left { margin: 16px 0 12px; font-size: 13px; color: var(--text-muted); }
+.b-left strong { margin-right: 4px; font-size: 26px; font-weight: 600; letter-spacing: -0.6px; color: var(--text); }
+.b-left strong.amt-neg { color: var(--negative); }
+.b-foot { display: flex; align-items: center; gap: 4px; margin-top: 10px; font-size: 13px; color: var(--text-muted); }
+.b-foot .pct { margin-left: auto; font-weight: 500; color: var(--text); }
+.b-foot .pct.amt-neg { color: var(--negative); }
+.prog { display: flex; }
+.prog .track { position: relative; flex: 1; height: 10px; border-radius: 999px; background: var(--surface-sunken); border: 1px solid var(--border); }
 .prog .fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--accent); }
 .prog.is-warn .fill { background: var(--warning); }
 .prog.is-over .fill { background: var(--negative); }
 .prog .pace { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--text); border-radius: 1px; }
-.prog .pct { width: 56px; text-align: right; font-size: 12px; color: var(--text-body); }
-.prog.is-over .pct { color: var(--negative); font-weight: 500; }
 .nob { margin-top: 0; }
 .note { padding: 12px 16px 16px; margin: 0; }
 .amt { max-width: 180px; }
@@ -29,8 +41,8 @@
 .eur { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); }
 .between { justify-content: space-between; }
 .btn-group { display: flex; gap: 8px; }
-@media (max-width: 1279px) {
-  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .kpi:nth-child(3) { border-left: 0; }
-  .col-p { width: 200px; }
+@media (max-width: 639px) {
+  .bud { grid-template-columns: minmax(0, 1fr); }
+  .kpi-value { font-size: 16px; }
+  .kpi:nth-child(3) .kpi-value { font-size: 40px; }
 }

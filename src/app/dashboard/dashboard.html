@@ -1,11 +1,10 @@
 <header class="page-head">
   <h1>{{ t.title }}</h1>
   <div class="page-actions">
-    <app-month-selector [month]="month()" (monthChange)="setMonth($event)" />
     <form class="search" role="search" (submit)="submitSearch($event)">
       <label class="sr-only" for="dash-q">{{ t.search }}</label>
       <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L14 14" /></svg>
-      <input class="input" id="dash-q" type="search" [placeholder]="t.search" [value]="query()" (input)="query.set($any($event.target).value)" style="width: 220px" />
+      <input class="input" id="dash-q" type="search" [placeholder]="t.search" [value]="query()" (input)="query.set($any($event.target).value)" />
     </form>
     <button type="button" class="btn btn-primary" [disabled]="!canSync()" (click)="sync()">
       <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 0 1-9.6 3.7M2.5 8a5.5 5.5 0 0 1 9.6-3.7M12.5 1.8v2.8H9.7M3.5 14.2v-2.8h2.8" /></svg>
@@ -13,6 +12,8 @@
     </button>
   </div>
 </header>
+
+<app-month-selector class="month-row" [month]="month()" (monthChange)="setMonth($event)" />
 
 @if (error(); as err) {
   <div class="banner is-error" role="alert">
@@ -58,7 +59,7 @@
 
     <div class="grid">
       @if (!isEmptyMonth() && evolution(); as ev) {
-        <section class="card span-8" aria-labelledby="h-evo">
+        <section class="card wide" aria-labelledby="h-evo">
           <div class="card-head">
             <h2 class="title-sm" id="h-evo">{{ t.evolutionTitle }}</h2>
             <span class="caption">{{ evolutionCaption() }}</span>
@@ -119,7 +120,7 @@
           </figure>
         </section>
 
-        <section class="card span-4" aria-labelledby="h-cat">
+        <section class="card" aria-labelledby="h-cat">
           <div class="card-head">
             <h2 class="title-sm" id="h-cat">{{ t.categoriesTitle }}</h2>
             <span class="caption">{{ monthShort() }}</span>
@@ -140,7 +141,7 @@
         </section>
       }
 
-      <section class="card span-4" aria-labelledby="h-acc">
+      <section class="card" aria-labelledby="h-acc">
         <div class="card-head">
           <h2 class="title-sm" id="h-acc">{{ t.accountsTitle }}</h2>
           <a class="link" routerLink="/cuentas">{{ t.viewAccounts }}</a>
@@ -160,30 +161,26 @@
       </section>
 
       @if (!isEmptyMonth()) {
-        <section class="card card-flush span-8" aria-labelledby="h-last">
+        <section class="card card-flush wide" aria-labelledby="h-last">
           <div class="card-head">
             <h2 class="title-sm" id="h-last">{{ t.recentTitle }}</h2>
             <a class="link" routerLink="/movimientos" [queryParams]="{ month: d.month }">{{ t.viewAll(d.monthTxCount) }}</a>
           </div>
-          <table class="tbl">
+          <table class="list">
             <thead>
-              <tr>
-                <th scope="col" style="width: 72px">{{ t.colDate }}</th>
-                <th scope="col">{{ t.colDescription }}</th>
-                <th scope="col" style="width: 160px">{{ t.colCategory }}</th>
-                <th scope="col" class="r" style="width: 112px">{{ t.colAmount }}</th>
-              </tr>
+              <tr><th scope="col">{{ t.colDescription }}</th><th scope="col">{{ t.colAmount }}</th></tr>
             </thead>
             <tbody>
               @for (r of d.recent; track r.id) {
-                <tr [class.is-pending]="r.status === 'pending'" [class.is-transfer]="r.isTransfer">
-                  <td class="num muted">{{ fmt.dayMonth(r.date) }}</td>
-                  <td [attr.title]="rowTitle(r)">
-                    <span class="desc">{{ r.description }}</span>
-                    @if (r.status === 'pending') { <span class="badge badge-strong">{{ l.pending }}</span> }
+                <tr class="row" [class.is-pending]="r.status === 'pending'" [attr.title]="rowTitle(r)">
+                  <td class="r-main">
+                    <span class="plate" aria-hidden="true"><i [class]="rowClass(r)"></i><b>{{ r.isTransfer ? '⇄' : rowCategory(r).charAt(0) }}</b></span>
+                    <div class="r-body">
+                      <div class="r-title"><span>{{ r.description }}</span>@if (r.status === 'pending') { <span class="badge badge-strong">{{ l.pending }}</span> }</div>
+                      <div class="r-sub"><span class="num">{{ fmt.dayMonth(r.date) }}</span> · {{ rowCategory(r) }}</div>
+                    </div>
                   </td>
-                  <td><span class="cat"><i [class]="rowClass(r)"></i>{{ rowCategory(r) }}</span></td>
-                  <td class="r num" [class.amt-pos]="r.amountCents > 0 && !r.isTransfer" [class.amt-muted]="r.isTransfer">{{ fmt.signed(r.amountCents) }}</td>
+                  <td class="r-end num" [class.amt-pos]="r.amountCents > 0 && !r.isTransfer" [class.amt-muted]="r.isTransfer">{{ fmt.signed(r.amountCents) }}</td>
                 </tr>
               }
             </tbody>

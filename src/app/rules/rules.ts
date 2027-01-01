@@ -86,6 +86,8 @@ export class Rules {
   protected readonly status = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
   protected readonly busy = signal(false);
   private requestId = 0;
+  /** Draft as it was when the sheet opened, to tell whether it has unsaved edits. */
+  private openedDraft = '';
 
   // Filters
   protected readonly q = signal('');
@@ -236,6 +238,7 @@ export class Rules {
       categoryId: r.categoryId,
       level: levelOf(r.priority),
     });
+    this.openedDraft = JSON.stringify(this.draft());
     this.applyOnSave.set(true);
     this.status.set(null);
   }
@@ -244,8 +247,14 @@ export class Rules {
     this.editingId.set(null);
     this.originalPriority = 0;
     this.draft.set({ ...EMPTY });
+    this.openedDraft = JSON.stringify(this.draft());
     this.applyOnSave.set(true);
     this.status.set(null);
+  }
+
+  /** Backdrop or Escape: unsaved edits are only thrown away with the close button. */
+  protected dismissEditor(): void {
+    if (JSON.stringify(this.draft()) === this.openedDraft) this.closeEditor();
   }
 
   protected closeEditor(): void {

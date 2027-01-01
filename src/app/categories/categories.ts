@@ -200,6 +200,11 @@ export class Categories {
     this.resetDraft(n);
   }
 
+  /** Backdrop or Escape: unsaved edits are only thrown away with the close button or "Descartar". */
+  protected dismissPanel(): void {
+    if (!this.dirty()) this.closePanel();
+  }
+
   protected closePanel(): void {
     this.selectedId.set(null);
   }

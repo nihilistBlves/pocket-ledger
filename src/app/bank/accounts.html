@@ -154,48 +154,23 @@
     </div>
   </section>
 
-  <section class="card card-flush" aria-labelledby="h-acc">
-    <div class="card-head">
+  <section aria-labelledby="h-acc">
+    <div class="sec-head">
       <h2 class="title-sm" id="h-acc">{{ t.accountsTitle }}</h2>
-      <span class="caption">{{ t.accountsCaption }}</span>
+      @if (total(); as sum) { <span class="sum">{{ t.total }} <strong class="num">{{ sum }}</strong></span> }
     </div>
     @if (ov.accounts.length === 0) {
-      <p class="empty muted">{{ t.accountsEmpty }}</p>
+      <p class="card">{{ t.accountsEmpty }}</p>
     } @else {
-      <table class="tbl two">
-        <thead>
-          <tr>
-            <th scope="col">{{ t.cols.account }}</th>
-            <th scope="col" class="w-type">{{ t.cols.type }}</th>
-            <th scope="col" class="r w-bal">{{ t.cols.balance }}</th>
-            <th scope="col" class="w-sync">{{ t.cols.lastSync }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (a of ov.accounts; track a.id) {
-            <tr>
-              <td>
-                <span class="acc-name">{{ a.name }}</span>
-                @if (mask(a); as m) {
-                  <span class="cp num">{{ m }}</span>
-                }
-              </td>
-              <td>{{ kind(a) }}</td>
-              <td class="r num acc-bal" [class.neg]="(a.balance_cents ?? 0) < 0">{{ money(a) }}</td>
-              <td class="num">{{ dateTime(a.last_synced_at) }}</td>
-            </tr>
-          }
-        </tbody>
-        @if (total(); as sum) {
-          <tfoot>
-            <tr>
-              <td colspan="2">{{ t.total }}</td>
-              <td class="r num">{{ sum }}</td>
-              <td></td>
-            </tr>
-          </tfoot>
+      <ul class="accs">
+        @for (a of ov.accounts; track a.id) {
+          <li class="card">
+            <div class="acc-top"><span class="acc-name">{{ a.name }}</span>@if (mask(a); as m) { <span class="num muted">{{ m }}</span> }</div>
+            <div class="acc-bal num" [class.neg]="(a.balance_cents ?? 0) < 0">{{ money(a) }}</div>
+            <div class="r-sub">{{ kind(a) }} · <span class="num">{{ dateTime(a.last_synced_at) }}</span></div>
+          </li>
         }
-      </table>
+      </ul>
     }
   </section>
 
@@ -207,42 +182,23 @@
     @if (ov.runs.length === 0) {
       <p class="empty muted">{{ t.historyEmpty }}</p>
     } @else {
-      <table class="tbl top">
-        <thead>
-          <tr>
-            <th scope="col" class="w-date">{{ t.cols.date }}</th>
-            <th scope="col" class="w-origin">{{ t.cols.origin }}</th>
-            <th scope="col" class="w-res">{{ t.cols.result }}</th>
-            <th scope="col" class="w-mov">{{ t.cols.movements }}</th>
-            <th scope="col" class="r w-dur">{{ t.cols.duration }}</th>
-            <th scope="col">{{ t.cols.detail }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (r of ov.runs; track r.started_at) {
-            <tr>
-              <td class="num">{{ dateTime(r.started_at) }}</td>
-              <td>{{ t.trigger[r.trigger] }}</td>
-              <td>
-                @if (r.status === 'ok') {
-                  <span class="res ok"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check" /></svg>{{ resultLabel(r) }}</span>
-                } @else if (r.status === 'error') {
-                  <span class="res err"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-alert" /></svg>{{ resultLabel(r) }}</span>
-                } @else {
-                  <span class="res"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-clock" /></svg>{{ resultLabel(r) }}</span>
-                }
-              </td>
-              <td class="num">{{ movements(r) }}</td>
-              <td class="num r">{{ duration(r.duration_ms) }}</td>
-              @if (r.status === 'error') {
-                <td class="wrap">{{ detail(r.error_code) }}</td>
-              } @else {
-                <td class="wrap muted">—</td>
-              }
-            </tr>
-          }
-        </tbody>
-      </table>
+      <ul class="list">
+        @for (r of ov.runs; track r.started_at) {
+          <li class="row">
+            <div class="r-main">
+              <span class="plate" aria-hidden="true">
+                <i [class.run-ok]="r.status === 'ok'" [class.run-err]="r.status === 'error'"></i>
+                <b><svg class="icon" focusable="false"><use [attr.href]="r.status === 'ok' ? '#i-check' : r.status === 'error' ? '#i-alert' : '#i-clock'" /></svg></b>
+              </span>
+              <div class="r-body">
+                <div class="r-title"><span>{{ r.status === 'error' ? resultLabel(r) : movements(r) }}</span></div>
+                <div class="r-sub wrap">{{ t.trigger[r.trigger] }} · <span class="num">{{ duration(r.duration_ms) }}</span>@if (r.status === 'error') { · {{ detail(r.error_code) }} }</div>
+              </div>
+            </div>
+            <div class="r-end"><div class="r-sub num">{{ dateTime(r.started_at) }}</div></div>
+          </li>
+        }
+      </ul>
     }
   </section>
 }
