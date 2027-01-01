@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { toCommandError } from '../bank/bank.service';
 import { CommandError } from '../bank/bank.models';
 import { formatCents, formatMonthLong } from '../core/format';
@@ -48,8 +48,22 @@ export class Ai implements OnInit {
     () => this.status()?.features.filter((f) => f.spent_microusd > 0) ?? [],
   );
 
+  constructor() {
+    // "Categorías sugeridas" has spent something, or has left AI paused.
+    effect(() => {
+      if (this.service.usageTick() === 0) return;
+      void this.service.status().then(
+        (s) => this.status.set(s),
+        () => undefined,
+      );
+    });
+  }
+
   ngOnInit(): void {
-    void this.run(() => this.service.status());
+    void this.service.status().then(
+      (s) => this.status.set(s),
+      (e: unknown) => this.error.set(toCommandError(e)),
+    );
   }
 
   protected async save(event: Event): Promise<void> {
@@ -124,6 +138,7 @@ export class Ai implements OnInit {
       return false;
     } finally {
       this.busy.set(false);
+      this.service.statusTick.update((n) => n + 1);
     }
   }
 }

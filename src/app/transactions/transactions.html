@@ -154,7 +154,7 @@
                   @if (subLine(r); as sub) { <span class="cp">{{ sub }}</span> }
                 </div>
               </td>
-              <td><span class="cat"><i [class]="catClass(r)"></i>{{ rowCategory(r) }}</span></td>
+              <td><span class="cat"><i [class]="catClass(r)"></i><span class="cat-name">{{ rowCategory(r) }}</span>@if (r.aiLabel) { <span class="badge badge-accent" [attr.title]="l.aiLabel"><span aria-hidden="true">{{ l.ai }}</span><span class="sr-only">{{ l.aiLabel }}</span></span> }</span></td>
               <td class="col-tags">
                 @if (r.tags.length) {
                   <span class="tags" [attr.title]="r.tags.join(', ')">
@@ -215,6 +215,7 @@
             </select>
             <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" /></svg>
           </span>
+          @if (row.aiLabel) { <p class="muted ai-note"><span class="badge badge-accent">{{ l.ai }}</span> {{ t.aiNote }}</p> }
         </div>
         @if (row.isTransfer) {
           <button type="button" class="btn btn-secondary" [disabled]="saving()" (click)="unlink()">{{ t.unlink }}</button>

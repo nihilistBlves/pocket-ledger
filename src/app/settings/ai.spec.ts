@@ -15,7 +15,7 @@ const IDS = [
 
 const OFF: AiStatus = {
   enabled: false,
-  consent_version: 1,
+  consent_version: 2,
   key_configured: false,
   paused: null,
   month: '2027-01',
@@ -23,7 +23,7 @@ const OFF: AiStatus = {
   other_microusd: 0,
   notice_microusd: 10_000_000,
   stop_microusd: 12_000_000,
-  features: IDS.map((id) => ({ id, available: false, enabled: false, spent_microusd: 0 })),
+  features: IDS.map((id) => ({ id, available: id === 'categorization', enabled: false, spent_microusd: 0 })),
 };
 
 describe('Ai settings', () => {
@@ -88,13 +88,13 @@ describe('Ai settings', () => {
     });
   });
 
-  it('starts off, with every feature shown as not available', async () => {
+  it('marks the features the app does not have yet', async () => {
     const { el } = await render();
     expect(el.querySelector<HTMLInputElement>('[data-test="enable"]')!.checked).toBe(false);
     const features = Array.from(el.querySelectorAll<HTMLInputElement>('.features input'));
     expect(features.length).toBe(7);
     expect(features.every((box) => box.disabled && !box.checked)).toBe(true);
-    expect(el.querySelectorAll('.features small').length).toBe(7);
+    expect(el.querySelectorAll('.features small').length).toBe(6);
   });
 
   it('saves the pasted key and removes it from the page', async () => {
@@ -132,7 +132,7 @@ describe('Ai settings', () => {
     await settle(fixture);
     expect(calls.at(-1)).toEqual({
       command: 'ai_set_enabled',
-      args: { enabled: true, consentVersion: 1 },
+      args: { enabled: true, consentVersion: 2 },
     });
     button('Comprobar')!.click();
     await settle(fixture);
@@ -166,6 +166,11 @@ describe('Ai settings', () => {
     const preview = el.querySelector('[data-test="preview"]')!;
     expect(preview.textContent).toContain('datos inventados');
     expect(preview.querySelector('pre')!.getAttribute('tabindex')).toBe('0');
+  });
+
+  it('says that an unknown name in a card payment is sent', async () => {
+    const { el } = await render();
+    expect(el.textContent).toContain('se toma por el de una tienda y se envía');
   });
 
   it('never shows a small cost as zero', () => {
