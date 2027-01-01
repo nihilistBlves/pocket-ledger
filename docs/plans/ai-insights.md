@@ -4,7 +4,7 @@ title: Plan - audit fixes and AI insights
 
 # Plan: audit fixes and AI insights
 
-- **Status:** Proposed (2027-01-01). Phase 0 is done: PRs 12, 13 and 14 are merged in `main` (`1feeb21`), which builds and passes its tests. Nothing else is implemented yet.
+- **Status:** Proposed (2027-01-01). Phase 0 is done: PRs 12, 13 and 14 are merged in `main` (`1feeb21`), which builds and passes its tests. Phase A is merged. Of phase B, the connection is built (2027-01-01) but no real request has been made. Nothing else is implemented yet.
 - **Audited at:** `f1b688d` (branch `fix/bank-auth-validity-margin`).
 
 ## 1. Principles
@@ -124,7 +124,7 @@ The workspace limit follows the calendar month and the credit follows the billin
 - Haiku 5.5 thinks by default, so `max_tokens` needs room for it. Start at `low` effort for labels and `medium` for analyses, and tune with the evaluation.
 - Prompts and schemas are versioned files. Each stored result keeps model, prompt version and input hash, so unchanged input is never paid for twice.
 - The database lock is never held during a request, as in bank sync.
-- Tables, from migration `0005` on (`0004` belongs to phase 8): `ai_labels`, `ai_usage`, `ai_reports`, `transfer_rejections`, `balance_history`.
+- Tables: `0005` (phase A) added `transfer_rejections` and `balance_history`; `0006` (phase B) added `ai_usage` and `ai_settings`. `ai_labels` and `ai_reports` come with their features.
 - `recurring` also exists but is unused. Its cadence list lacks fortnightly and two-monthly, the latter common for Spanish utility bills, so the table is recreated while it is still empty.
 
 ## 7. Phases
@@ -134,8 +134,8 @@ Each phase is one session, one branch and one PR.
 | Phase | Content | Done when |
 |---|---|---|
 | **0. Land open work** | Merge PRs 12 (already contains 14) and 13. | `main` builds and tests pass. **Done 2027-01-01.** |
-| **A. Fix the base** | F1-F10, and `CLAUDE.md`. | The eight probes pass as permanent tests, and the F9 definition is written down. |
-| **B. AI foundation** | ADR, privacy page, opt-in, key in the keyring, redaction, usage ledger and limits. | A test request works; the limits hold in tests; no name or IBAN leaves in the redaction tests. |
+| **A. Fix the base** | F1-F10, and `CLAUDE.md`. | The eight probes pass as permanent tests, and the F9 definition is written down. **Merged.** |
+| **B. AI foundation** | ADR, privacy page, opt-in, key in the keyring, redaction, usage ledger and limits. | A test request works; the limits hold in tests; no name or IBAN leaves in the redaction tests. **Built; the test request waits for a key.** |
 | **C. Categorization** | Labels, review queue, evaluation. | At least 90 % of automatically applied labels are right on about 150 movements labelled by the owner. |
 | **D. Recurring and forecast** | Local detection, projection, alerts, safe to spend. | Replaying past months, actual spend falls inside the range in at least 8 of 10 cases. |
 | **E. Analysis and recommendations** | Weekly and monthly reports, goals, feedback. | Every figure shown traces back to a fact id. |

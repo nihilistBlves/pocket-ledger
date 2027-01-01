@@ -4,7 +4,7 @@ title: "ADR 0006: AI assistant and data sent to Anthropic"
 
 # ADR 0006: AI assistant and data sent to Anthropic
 
-- **Status:** Accepted (2027-01-01), not implemented yet
+- **Status:** Accepted (2027-01-01). The connection and its limits are built; no feature sends data yet
 - **Date:** 2027-01-01
 
 ## Context

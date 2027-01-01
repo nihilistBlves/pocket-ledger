@@ -4,7 +4,7 @@ title: Plan - Claude API connection (phase B)
 
 # Plan: Claude API connection (phase B)
 
-- **Status:** Proposed (2027-01-01). No app code written yet.
+- **Status:** B1 to B5 built (2027-01-01), against fake replies. B6 waits for the API credit. Choices made while building: [phase B decisions](../decisions/phase-b.md).
 - **Parent plan:** [ai-insights.md](ai-insights.md), phase B.
 - **API credits:** not available to the owner until about **2027-01-08**. Everything except section 7 can be built and tested before that, with no key and no cost.
 
@@ -23,6 +23,7 @@ A throwaway program built with `anthropic` 0.5.0 on this PC, with fake replies a
 | Typed replies | `messages().parse::<T>()` returns the parsed value; tokens are in `reply.message.usage`. |
 | `max_tokens`, `refusal`, `schema_enforcement_failed` | Each gives an error in `parsed_output`, never partial data. **Usage is still present and must be recorded: those requests can cost money.** |
 | Key in debug output | Redacted. |
+| How the key is sent | `authorization: Bearer`. |
 | `ANTHROPIC_BASE_URL` set to another host | Ignored when the key is passed to the builder explicitly. |
 | **SDK default logging** | **Unsafe for this app.** The default `log` feature forwards events to the app's logger, and at `trace` level it writes full prompts and replies. With the feature off, nothing was logged. |
 | No credit left | HTTP 400 with the generic type `invalid_request_error`. Only the message text tells it apart. |
@@ -48,7 +49,7 @@ New module `ledger-core/src/ai/`:
 
 | File | Responsibility |
 |---|---|
-| `client.rs` | Trait `Assistant` with one method per task, the SDK implementation and a fake for tests. Nothing else imports `anthropic`. |
+| `client.rs` | Trait `Assistant` (list models, ping, send a request built from redacted types), the SDK implementation and a fake for tests. Nothing else imports `anthropic`. |
 | `pricing.rs` | Price table per model, with the date it was checked. Cost in integer **micro-dollars**, never floats. |
 | `budget.rs` | Reserve, settle and block. |
 | `redact.rs` | Turns rows into the only types `client.rs` accepts. |
@@ -73,7 +74,7 @@ If the app closes or the connection drops mid-request, the reservation stays at 
 | Effort | `low` | `medium` |
 | `max_tokens` | 4,096 to 8,192 by batch size | 16,000, streamed |
 | Time limit | 60 s | 5 min |
-| Automatic retries | 1 | 1 |
+| Retries (by the app; the SDK's own are off) | 1 | 1 |
 
 One retry only: after a timeout the first attempt may already have been billed, so the reservation covers both. Starting values, to be tuned with real calls.
 
@@ -91,7 +92,7 @@ One retry only: after a timeout the first attempt may already have been billed, 
 ### Storage
 
 - **Key:** OS keyring, entry `claude-api-key`, through the existing `SecretStore`. Debug runs already use a separate service, so development never touches the real key. Backups must not contain it; a test checks that.
-- **Migration `0006`** (phase A uses `0005`): `ai_usage` (time, feature, model, four token counts, reserved and final cost, outcome) and `ai_settings` (master switch, switch per feature, limits, consent date and version). No prompt or reply is stored here.
+- **Migration `0006`** (phase A, merged, uses `0005`): `ai_usage` (time, feature, model, four token counts, reserved and final cost, outcome) and `ai_settings` (master switch, switch per feature, limits, consent date and version). No prompt or reply is stored here.
 
 ### Ajustes > Inteligencia
 
@@ -113,7 +114,7 @@ One retry only: after a timeout the first attempt may already have been billed, 
 | B5. Ajustes > Inteligencia | No | Accepted |
 | B6. First real calls and measurements (section 7) | **Yes** | Accepted |
 
-B2 to B5 fit in one session after phase A is merged, because both touch migrations and settings. Nothing in B2 to B5 sends data anywhere.
+Phase A is merged and B2 to B5 are **built**. None of them has sent data anywhere.
 
 ## 6. Done when
 
