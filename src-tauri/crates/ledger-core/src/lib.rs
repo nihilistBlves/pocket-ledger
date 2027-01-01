@@ -1,6 +1,7 @@
 //! Domain core of Pocket Ledger.
 //!
 //! Pure Rust, no Tauri, no network. Modules:
+//! - [`ai`]: the optional, metered and redacted connection to the Claude API (ADR 0006).
 //! - [`bank`]: open-banking client (Enable Banking).
 //! - [`money`]: exact parsing/formatting of amounts as signed integer cents.
 //! - [`db`]: encrypted SQLite (SQLCipher) access, schema and migrations.
@@ -17,6 +18,7 @@
 #![forbid(unsafe_code)]
 #![deny(clippy::float_arithmetic)]
 
+pub mod ai;
 pub mod backup;
 pub mod bank;
 pub mod db;
