@@ -8,7 +8,7 @@ use super::{AiError, Feature};
 /// `(description, counterparty, signed cents)`. All invented.
 const MOVEMENTS: [(&str, Option<&str>, i64); 5] = [
     ("COMPRA TARJ. 1234 CAFETERIA LUNA", None, -345),
-    ("ADEUDO RECIBO", Some("Aguas Demo, S.A."), -4_782),
+    ("ADEUDO RECIBO", Some("Aguas Ficticias, S.A."), -4_782),
     ("BIZUM DE Ana Demo cena del sábado", Some("Ana Demo"), 2_350),
     (
         "TRANSFERENCIA A FAVOR DE Pedro Demo alquiler",

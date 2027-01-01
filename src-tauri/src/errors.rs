@@ -2,6 +2,7 @@
 //! Spanish message. Underlying errors are mapped by variant only, never by their
 //! `Display` text, so paths, URLs, identifiers or response content can not reach the UI.
 
+use ledger_core::ai::AiError;
 use ledger_core::backup::BackupError;
 use ledger_core::bank::connect::{AuthError, ConnectError};
 use ledger_core::bank::enable_banking::EbError;
@@ -58,11 +59,24 @@ pub enum ErrorCode {
     ImportBatchAlreadyUndone,
     ImportBatchSynced,
     AccountNameTaken,
+    AiOff,
+    AiNoKey,
+    AiKeyFormat,
+    AiInvalidKey,
+    AiNoCredit,
+    AiLimit,
+    AiConfirm,
+    AiBusy,
+    AiOffline,
+    AiRejected,
+    AiDiscarded,
+    AiTooLarge,
+    AiUnavailable,
 }
 
 impl ErrorCode {
     #[cfg(test)]
-    pub const ALL: [ErrorCode; 46] = [
+    pub const ALL: [ErrorCode; 59] = [
         ErrorCode::NotConfigured,
         ErrorCode::KeyMissing,
         ErrorCode::PortInUse,
@@ -109,6 +123,19 @@ impl ErrorCode {
         ErrorCode::ImportBatchAlreadyUndone,
         ErrorCode::ImportBatchSynced,
         ErrorCode::AccountNameTaken,
+        ErrorCode::AiOff,
+        ErrorCode::AiNoKey,
+        ErrorCode::AiKeyFormat,
+        ErrorCode::AiInvalidKey,
+        ErrorCode::AiNoCredit,
+        ErrorCode::AiLimit,
+        ErrorCode::AiConfirm,
+        ErrorCode::AiBusy,
+        ErrorCode::AiOffline,
+        ErrorCode::AiRejected,
+        ErrorCode::AiDiscarded,
+        ErrorCode::AiTooLarge,
+        ErrorCode::AiUnavailable,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -159,6 +186,19 @@ impl ErrorCode {
             ErrorCode::ImportBatchAlreadyUndone => "import_batch_already_undone",
             ErrorCode::ImportBatchSynced => "import_batch_synced",
             ErrorCode::AccountNameTaken => "account_name_taken",
+            ErrorCode::AiOff => "ai_off",
+            ErrorCode::AiNoKey => "ai_no_key",
+            ErrorCode::AiKeyFormat => "ai_key_format",
+            ErrorCode::AiInvalidKey => "ai_invalid_key",
+            ErrorCode::AiNoCredit => "ai_no_credit",
+            ErrorCode::AiLimit => "ai_limit",
+            ErrorCode::AiConfirm => "ai_confirm",
+            ErrorCode::AiBusy => "ai_busy",
+            ErrorCode::AiOffline => "ai_offline",
+            ErrorCode::AiRejected => "ai_rejected",
+            ErrorCode::AiDiscarded => "ai_discarded",
+            ErrorCode::AiTooLarge => "ai_too_large",
+            ErrorCode::AiUnavailable => "ai_unavailable",
         }
     }
 
@@ -242,6 +282,19 @@ impl ErrorCode {
             ErrorCode::ImportBatchAlreadyUndone => "Esa importación ya estaba deshecha.",
             ErrorCode::ImportBatchSynced => "No se puede deshacer: la sincronización bancaria ya ha actualizado movimientos de esta importación.",
             ErrorCode::AccountNameTaken => "Ya existe una cuenta con ese nombre.",
+            ErrorCode::AiOff => "La IA o esta función está desactivada en Ajustes > Inteligencia.",
+            ErrorCode::AiNoKey => "No hay ninguna clave de la API de Claude guardada.",
+            ErrorCode::AiKeyFormat => "Eso no parece una clave de la API de Claude. Empieza por sk-ant- y no lleva espacios.",
+            ErrorCode::AiInvalidKey => "Anthropic no acepta la clave. La IA queda en pausa hasta que guardes una nueva o la compruebes.",
+            ErrorCode::AiNoCredit => "No queda crédito en la API. No se ha cobrado nada de más; la IA queda en pausa hasta que vuelvas a comprobar la clave.",
+            ErrorCode::AiLimit => "Se ha alcanzado el límite de gasto de este mes. La IA vuelve a estar disponible el mes que viene.",
+            ErrorCode::AiConfirm => "Se ha superado el aviso de gasto de este mes. Confirma que quieres continuar.",
+            ErrorCode::AiBusy => "El servicio de Anthropic está saturado o ha fallado. Inténtalo de nuevo más tarde.",
+            ErrorCode::AiOffline => "No se recibió respuesta de Anthropic. Revisa la conexión a internet.",
+            ErrorCode::AiRejected => "Anthropic rechazó la petición. Puede que haga falta actualizar la aplicación.",
+            ErrorCode::AiDiscarded => "La respuesta de la IA no era válida y se ha descartado.",
+            ErrorCode::AiTooLarge => "La petición es demasiado grande para enviarla.",
+            ErrorCode::AiUnavailable => "Esta función todavía no está disponible.",
         }
     }
 }
@@ -394,6 +447,27 @@ pub fn code_of_import(e: &ImportError) -> ErrorCode {
 impl From<ImportError> for CommandError {
     fn from(e: ImportError) -> Self {
         Self::new(code_of_import(&e))
+    }
+}
+
+/// AI errors carry no text at all: the code picks the message.
+impl From<AiError> for CommandError {
+    fn from(e: AiError) -> Self {
+        Self::new(match e {
+            AiError::Off => ErrorCode::AiOff,
+            AiError::NoKey => ErrorCode::AiNoKey,
+            AiError::KeyFormat => ErrorCode::AiKeyFormat,
+            AiError::InvalidKey => ErrorCode::AiInvalidKey,
+            AiError::NoCredit => ErrorCode::AiNoCredit,
+            AiError::LimitReached => ErrorCode::AiLimit,
+            AiError::NeedsConfirmation => ErrorCode::AiConfirm,
+            AiError::Busy => ErrorCode::AiBusy,
+            AiError::Offline => ErrorCode::AiOffline,
+            AiError::Rejected => ErrorCode::AiRejected,
+            AiError::Discarded => ErrorCode::AiDiscarded,
+            AiError::TooLarge => ErrorCode::AiTooLarge,
+            AiError::Internal => ErrorCode::Internal,
+        })
     }
 }
 
